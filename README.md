@@ -8,6 +8,13 @@ ODIN 數位辦公室：手捏黏土風 3D 微縮辦公室，Bot 會依狀態在�
 - `photo.html`：以參考圖為底的靜態疊圖版。
 - `iso.html`：純 SVG 等角版。
 
+## 怎麼讓畫面跟 Bot 同步
+Grok 的程式執行環境不能連外網，所以 Bot 無法自己更新 `status.json`。目前做法：
+1. 到 GitHub → Settings → Developer settings → Fine-grained tokens 建一個 token，只選這個 repo，權限 Contents: Read and write。
+2. 在辦公室網頁按右上「🔑 連結 GitHub」貼上（只存在這台電腦的瀏覽器）。
+3. 派工時點那位 Bot → 面板「更新狀態」→ 選工作中、填內容、選預計多久 → 儲存並同步。時間到沒更新會自動回到閒置。
+（能連外網的程式也可以用 `scripts/report_status.py` 回報。）
+
 ## 運作方式
 - 頁面每 60 秒讀取 `status.json` 重新繪製（讀不到時用頁面內建資料）。
 - `busy`：走回書桌坐下打字，橘色光圈＋⌨ 泡泡顯示 `activity`。書桌坐滿時改坐會議桌或懶骨頭。

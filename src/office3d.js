@@ -898,7 +898,26 @@ function openPanel(id) {
       <dt>最後活動</dt><dd>${rel(a.lastActiveAt)}（${fmt(a.lastActiveAt)}）</dd>
     </dl>
     ${(a.bubbles || []).length ? `<h4>最近在聊</h4><div class="says">${a.bubbles.map(x => `<span>${esc(x)}</span>`).join('')}</div>` : ''}
+    ${ghToken() ? `<h4>更新狀態</h4>
+      <div class="stctl">
+        <div class="seg">${['busy', 'idle', 'offline'].map(k => `<button type="button" data-st="${k}" class="${a.status === k && !a._auto ? 'on' : ''}">${STATUS_TXT[k]}</button>`).join('')}</div>
+        <input id="actIn" maxlength="40" placeholder="正在做什麼（例如：7892 財報估值）" value="${esc(a._auto ? '' : a.activity || '')}">
+        <label>預計做多久 <select id="untilIn"><option value="30">30 分鐘</option><option value="60" selected>1 小時</option><option value="120">2 小時</option><option value="240">4 小時</option><option value="0">不設時間</option></select></label>
+        <button type="button" id="saveSt" class="save">儲存並同步</button><span id="saveMsg"></span>
+      </div>` : `<h4>更新狀態</h4><div class="says"><span>按右上角「🔑 連結 GitHub」後，就能在這裡直接把 Bot 設成工作中／閒置。</span></div>`}
     <div class="idtxt">ID：${esc(a.id)}</div>`;
+  const box = document.querySelector('#pbody .stctl');
+  if (box) {
+    let pick = a._auto ? 'busy' : a.status;
+    box.querySelectorAll('[data-st]').forEach(btn => btn.onclick = () => { pick = btn.dataset.st; box.querySelectorAll('[data-st]').forEach(x => x.classList.toggle('on', x === btn)); });
+    box.querySelector('#saveSt').onclick = async () => {
+      const msg = box.querySelector('#saveMsg'); msg.textContent = '同步中…';
+      try {
+        const data = await ghUpdate(a.name, {status: pick, activity: box.querySelector('#actIn').value.trim(), minutes: +box.querySelector('#untilIn').value});
+        state.data = data; apply(); const m2 = document.getElementById('saveMsg'); if (m2) m2.textContent = '✓ 已同步，網頁上的辦公室也會看到';
+      } catch (e) { msg.textContent = '失敗：' + e.message; }
+    };
+  }
   const p = document.getElementById('panel'); p.classList.add('open'); p.setAttribute('aria-hidden', 'false');
 }
 function closePanel() { state.sel = null; const p = document.getElementById('panel'); p.classList.remove('open'); p.setAttribute('aria-hidden', 'true'); }
@@ -913,7 +932,7 @@ function renderChrome() {
   const vEl = document.getElementById('verdict');
   vEl.textContent = (state.demo ? '【示範】' : '') + (stale ? `⚠ 狀態資料停在 ${fmt(state.data.updatedAt)}（${rel(state.data.updatedAt)}），畫面不是即時狀態` : v);
   vEl.classList.toggle('stale', stale);
-  document.getElementById('meta').textContent = `資料更新：${fmt(state.data.updatedAt)}（${rel(state.data.updatedAt)}）${stale ? '｜Bot 還沒有回報狀態，請用 scripts/report_status.py 讓 Bot 更新 status.json' : ''}${state.fromFallback ? '｜讀不到 status.json，顯示內建資料' : ''}`;
+  document.getElementById('meta').textContent = `資料更新：${fmt(state.data.updatedAt)}（${rel(state.data.updatedAt)}）${stale ? '｜Bot 不會自己回報：按「🔑 連結 GitHub」後點 Bot 就能更新' : ''}${state.fromFallback ? '｜讀不到 status.json，顯示內建資料' : ''}`;
   document.getElementById('pills').innerHTML =
     `<span class="pill"><span class="dot d-busy"></span>工作中 <b>${busy.length}</b></span>` +
     `<span class="pill"><span class="dot d-idle"></span>閒置 <b>${idle.length}</b></span>` +
@@ -945,8 +964,47 @@ function normalize(data) {
   return agents;
 }
 let first = true;
+/* ---------- 直接在網頁更新狀態（GitHub API；token 只存在這台電腦的瀏覽器）---------- */
+const GH = {repo: 'Hodichen/odin-office-dashboard', path: 'status.json', branch: 'main'};
+const ghToken = () => { try { return localStorage.getItem('odinToken') || ''; } catch (e) { return ''; } };
+const b64dec = b => new TextDecoder().decode(Uint8Array.from(atob(b.replace(/\n/g, '')), c => c.charCodeAt(0)));
+const b64enc = str => { const by = new TextEncoder().encode(str); let s = ''; for (let i = 0; i < by.length; i += 0x8000) s += String.fromCharCode(...by.subarray(i, i + 0x8000)); return btoa(s); };
+async function ghGet() {
+  const r = await fetch(`https://api.github.com/repos/${GH.repo}/contents/${GH.path}?ref=${GH.branch}&t=${Date.now()}`, {headers: {Authorization: 'Bearer ' + ghToken(), Accept: 'application/vnd.github+json'}, cache: 'no-store'});
+  if (!r.ok) throw new Error('HTTP ' + r.status);
+  const j = await r.json(); return {sha: j.sha, data: JSON.parse(b64dec(j.content))};
+}
+async function ghUpdate(name, change) {
+  for (let k = 0; k < 4; k++) {
+    const {sha, data} = await ghGet();
+    const bot = data.agents.find(x => x.name === name); if (!bot) throw new Error('找不到 ' + name);
+    const now = new Date(), tz = d => { const t = new Date(d.getTime() + 8 * 3600e3); return t.toISOString().slice(0, 19) + '+08:00'; };
+    bot.status = change.status; bot.activity = change.status === 'busy' ? (change.activity || '工作中') : '';
+    if (change.status === 'busy' && change.minutes) bot.busyUntil = tz(new Date(now.getTime() + change.minutes * 60000)); else delete bot.busyUntil;
+    bot.lastActiveAt = tz(now); data.updatedAt = tz(now);
+    const ag = data.agents; data.summary = {total: ag.length, busy: ag.filter(x => x.status === 'busy').length, idle: ag.filter(x => x.status === 'idle').length, offline: ag.filter(x => x.status === 'offline').length};
+    const r = await fetch(`https://api.github.com/repos/${GH.repo}/contents/${GH.path}`, {method: 'PUT', headers: {Authorization: 'Bearer ' + ghToken(), Accept: 'application/vnd.github+json', 'Content-Type': 'application/json'},
+      body: JSON.stringify({message: `status: ${name} → ${bot.status} ${bot.activity}`.trim(), content: b64enc(JSON.stringify(data, null, 2) + '\n'), sha, branch: GH.branch})});
+    if (r.ok) return data;
+    if (r.status !== 409 && r.status !== 422) throw new Error('HTTP ' + r.status);
+  }
+  throw new Error('一直有衝突，請再試一次');
+}
+function syncTokenBtn() { const b = document.getElementById('btnToken'); if (b) { b.textContent = ghToken() ? '🔑 已連結 GitHub' : '🔑 連結 GitHub'; b.setAttribute('aria-pressed', !!ghToken()); } }
+document.getElementById('btnToken').onclick = async () => {
+  if (ghToken()) { if (confirm('要取消這台電腦和 GitHub 的連結嗎？（會刪掉存在瀏覽器裡的 token）')) { localStorage.removeItem('odinToken'); syncTokenBtn(); if (state.sel) openPanel(state.sel); } return; }
+  const t = prompt('貼上 GitHub fine-grained token（只勾這個 repo、Contents: Read and write）\n它只會存在這台電腦的瀏覽器裡。');
+  if (!t) return;
+  localStorage.setItem('odinToken', t.trim());
+  try { await ghGet(); alert('連結成功！點任何一位 Bot，就能在右邊面板更新狀態。'); load(); }
+  catch (e) { localStorage.removeItem('odinToken'); alert('token 無法讀取 status.json（' + e.message + '），請確認權限。'); }
+  syncTokenBtn(); if (state.sel) openPanel(state.sel);
+};
+syncTokenBtn();
+
 async function load() {
   let data;
+  if (ghToken()) { try { data = (await ghGet()).data; state.fromFallback = false; state.data = data; apply(); return; } catch (e) { /* 失敗就改讀網站上的檔案 */ } }
   try { const r = await fetch('./status.json?t=' + Date.now(), {cache: 'no-store'}); if (!r.ok) throw 0; data = await r.json(); state.fromFallback = false; }
   catch (e) { data = JSON.parse(document.getElementById('fallback').textContent); state.fromFallback = true; }
   state.data = data; apply();
