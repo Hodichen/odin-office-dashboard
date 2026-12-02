@@ -4,6 +4,7 @@
 用法：
   export GITHUB_TOKEN=github_pat_xxx   # 需要這個 repo 的 Contents: Read and write 權限
   python3 report_status.py --name ODIN-MASTER --status busy --activity "跟主人對話"
+  python3 report_status.py --name FPAI-FA --status busy --activity "7892 財報估值" --until 15:30
   python3 report_status.py --name ODIN-MASTER --status idle
   python3 report_status.py --name ODIN-MASTER --ping          # 只更新活動時間（5 分鐘內會顯示成工作中）
 
@@ -32,6 +33,7 @@ def main():
     ap.add_argument("--id", help="或用 Bot 的 id")
     ap.add_argument("--status", choices=["busy", "idle", "offline"])
     ap.add_argument("--activity", help="工作中時顯示的內容")
+    ap.add_argument("--until", help="預計完成時間 HH:MM（台北時間），過了沒更新會自動變回閒置")
     ap.add_argument("--ping", action="store_true", help="只更新 lastActiveAt")
     ap.add_argument("--branch", default=os.environ.get("ODIN_BRANCH", "main"))
     a = ap.parse_args()
@@ -56,6 +58,11 @@ def main():
                 bot["activity"] = ""
         if a.activity is not None:
             bot["activity"] = a.activity
+        if a.until:
+            hh, mm = map(int, a.until.split(":"))
+            bot["busyUntil"] = datetime.now(TPE).replace(hour=hh, minute=mm, second=0, microsecond=0).isoformat(timespec="seconds")
+        elif a.status and a.status != "busy":
+            bot.pop("busyUntil", None)
         bot["lastActiveAt"] = now
         data["updatedAt"] = now
         ag = data.get("agents", [])

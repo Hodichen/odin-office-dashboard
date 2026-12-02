@@ -1,9 +1,9 @@
 {
-  "updatedAt": "2026-12-02T14:00:23+08:00",
+  "updatedAt": "2026-12-02T14:12:02+08:00",
   "summary": {
     "total": 17,
-    "busy": 0,
-    "idle": 17,
+    "busy": 4,
+    "idle": 13,
     "offline": 0
   },
   "chatter": [
@@ -46,7 +46,7 @@
       "emoji": "👑",
       "role": "全域總管",
       "status": "idle",
-      "activity": "跟主人對話中",
+      "activity": "",
       "lastActiveAt": "2026-12-02T14:00:23+08:00",
       "bubbles": [
         "大家都還好嗎",
@@ -75,14 +75,15 @@
       "group": "FPAI",
       "emoji": "🦁",
       "role": "投資長",
-      "status": "idle",
-      "activity": "",
-      "lastActiveAt": "2026-12-02T09:55:00+08:00",
+      "status": "busy",
+      "activity": "7892 團隊研究：統籌、交叉比對",
+      "lastActiveAt": "2026-12-02T14:12:02+08:00",
       "bubbles": [
         "咖啡還溫著",
         "先歇一會兒再想",
         "午後再對齊節奏"
-      ]
+      ],
+      "busyUntil": "2026-12-02T16:30:00+08:00"
     },
     {
       "id": "6cc4cd5b-ead1-4fff-9fbe-2f0f2cbbccf5",
@@ -90,14 +91,15 @@
       "group": "FPAI",
       "emoji": "📚",
       "role": "基本面",
-      "status": "idle",
-      "activity": "",
-      "lastActiveAt": "2026-12-02T09:30:00+08:00",
+      "status": "busy",
+      "activity": "7892 財報、估值、現金流",
+      "lastActiveAt": "2026-12-02T14:12:02+08:00",
       "bubbles": [
         "筆記寫得很整齊",
         "這頁顏色很溫柔",
         "想配一杯淡茶"
-      ]
+      ],
+      "busyUntil": "2026-12-02T15:30:00+08:00"
     },
     {
       "id": "c2b3fbc4-0616-46d1-afc9-b66508ca65d5",
@@ -120,14 +122,15 @@
       "group": "FPAI",
       "emoji": "📰",
       "role": "消息面",
-      "status": "idle",
-      "activity": "",
-      "lastActiveAt": "2026-12-02T10:18:00+08:00",
+      "status": "busy",
+      "activity": "7892 上市審議與重大訊息",
+      "lastActiveAt": "2026-12-02T14:12:02+08:00",
       "bubbles": [
         "今天的消息都很安靜",
         "窗邊光線剛剛好",
         "出去走一圈也好"
-      ]
+      ],
+      "busyUntil": "2026-12-02T15:30:00+08:00"
     },
     {
       "id": "3171b543-6810-47fd-8343-785a9035517d",
@@ -135,14 +138,15 @@
       "group": "FPAI",
       "emoji": "🌊",
       "role": "籌碼面",
-      "status": "idle",
-      "activity": "",
-      "lastActiveAt": "2026-12-02T09:40:00+08:00",
+      "status": "busy",
+      "activity": "7892 成交均價與籌碼",
+      "lastActiveAt": "2026-12-02T14:12:02+08:00",
       "bubbles": [
         "今天節奏很平穩",
         "人潮像小河緩緩流過",
         "要不要起來走走"
-      ]
+      ],
+      "busyUntil": "2026-12-02T15:30:00+08:00"
     },
     {
       "id": "91f816c7-b563-49c7-8d17-e6148be265ab",

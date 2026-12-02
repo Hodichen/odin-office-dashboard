@@ -892,7 +892,7 @@ function openPanel(id) {
     <h2>${esc(a.name)}</h2><div class="role">${esc(a.role || '')}</div>
     <dl class="kv">
       <dt>狀態</dt><dd><span class="dot d-${a.status}"></span> ${STATUS_TXT[a.status] || a.status}</dd>
-      <dt>正在做</dt><dd>${esc(a.activity || (a.status === 'busy' ? '工作中' : '—'))}</dd>
+      <dt>正在做</dt><dd>${esc(a.activity || (a.status === 'busy' ? '工作中' : '—'))}${a.status === 'busy' && a.busyUntil ? `（預計 ${fmt(a.busyUntil)} 完成）` : ''}</dd>
       <dt>團隊</dt><dd><span class="dot" style="background:${gc.c}"></span> ${esc(gc.name)}</dd>
       <dt>目前位置</dt><dd>${whereText(b)}</dd>
       <dt>最後活動</dt><dd>${rel(a.lastActiveAt)}（${fmt(a.lastActiveAt)}）</dd>
@@ -909,7 +909,7 @@ function renderChrome() {
   if (!busy.length && !off.length) v = `${n} 位 Bot 全部閒置，大家在辦公室裡晃來晃去聊天。`;
   else if (busy.length) v = `${busy.length} 位工作中：${busy.slice(0, 4).map(a => a.name).join('、')}${busy.length > 4 ? ' 等' : ''}｜${idle.length} 位閒置${off.length ? `｜${off.length} 位離線` : ''}`;
   else v = `沒有人在工作｜${idle.length} 位閒置｜${off.length} 位離線`;
-  const ageMin = (Date.now() - Date.parse(state.data.updatedAt)) / 60000, stale = !state.demo && !(ageMin < 15);
+  const ageMin = (Date.now() - Date.parse(state.data.updatedAt)) / 60000, planned = A.some(a => a.busyUntil && Date.parse(a.busyUntil) > Date.now()), stale = !state.demo && !planned && !(ageMin < 15);
   const vEl = document.getElementById('verdict');
   vEl.textContent = (state.demo ? '【示範】' : '') + (stale ? `⚠ 狀態資料停在 ${fmt(state.data.updatedAt)}（${rel(state.data.updatedAt)}），畫面不是即時狀態` : v);
   vEl.classList.toggle('stale', stale);
@@ -932,6 +932,8 @@ function normalize(data) {
   const agents = (data.agents || []).map((a, i) => ({...a, status: ['busy', 'idle', 'offline'].includes(a.status) ? a.status : 'idle', group: a.group || 'OTHER', _i: i}));
   // 心跳規則：寫著閒置、但 lastActiveAt 在 5 分鐘內 → 視為正在工作（只要更新時間戳就會亮起來）
   for (const a of agents) {
+    // busyUntil：工作預計到幾點；過了還沒人更新就自動回到閒置
+    if (a.status === 'busy' && a.busyUntil && Date.now() > Date.parse(a.busyUntil)) { a.status = 'idle'; a.activity = ''; }
     const age = (Date.now() - Date.parse(a.lastActiveAt)) / 60000;
     if (a.status === 'idle' && age >= 0 && age < 5) { a.status = 'busy'; a.activity = a.activity || '對話中'; a._auto = true; }
   }
