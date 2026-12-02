@@ -1,0 +1,727 @@
+<!DOCTYPE html>
+<html lang="zh-Hant-TW">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#D9B994">
+<meta name="description" content="ODIN 數位辦公室：黏土微縮辦公室，即時顯示每位 Bot 的狀態">
+<title>ODIN 數位辦公室</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><path d='M20 92 C14 50 30 12 50 10 C70 12 86 50 80 92 C60 98 40 98 20 92Z' fill='%23E07A3E'/><ellipse cx='40' cy='48' rx='5' ry='7' fill='%23222'/><ellipse cx='60' cy='48' rx='5' ry='7' fill='%23222'/></svg>">
+<link rel="preload" as="image" href="assets/office.jpg">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@500;700;900&display=swap" rel="stylesheet">
+<style>
+:root{
+  --ink:#43372F; --muted:#8B776A; --card:#FBF4EA; --line:rgba(110,70,45,.14);
+  --busy:#E0703F; --idle:#6FA35E; --off:#A79C94;
+  --font:"Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-serif;
+}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{font-family:var(--font);color:var(--ink);min-height:100vh;background:linear-gradient(#EFE2D0,#E2CBAE)}
+.wrap{max-width:1500px;margin:0 auto;padding:16px 16px 40px}
+header{display:flex;flex-wrap:wrap;gap:12px 24px;align-items:flex-end;justify-content:space-between;margin-bottom:12px}
+h1{margin:0;font-size:24px;font-weight:900;letter-spacing:.03em}
+.verdict{margin:5px 0 0;font-size:17px;font-weight:700}
+.meta{font-size:13px;color:var(--muted);margin-top:3px}
+.meta a{color:var(--muted)}
+.right{display:flex;flex-direction:column;gap:9px;align-items:flex-end}
+.pills,.tools{display:flex;gap:8px;flex-wrap:wrap}
+.pill{display:flex;align-items:center;gap:8px;padding:7px 14px;border-radius:999px;background:var(--card);
+  box-shadow:inset 0 -3px 0 rgba(120,80,50,.12),0 4px 10px rgba(120,80,50,.12);font-weight:700;font-size:14px}
+.pill b{font-size:19px}
+.dot{width:10px;height:10px;border-radius:50%;display:inline-block;flex:none}
+.d-busy{background:var(--busy)} .d-idle{background:var(--idle)} .d-offline{background:var(--off)}
+.tools button{font:inherit;font-size:13px;font-weight:700;color:var(--ink);border:0;cursor:pointer;padding:7px 13px;border-radius:14px;
+  background:linear-gradient(#FFF8EE,#F1E2CF);box-shadow:inset 0 -3px 0 rgba(120,80,50,.15),0 3px 8px rgba(120,80,50,.12)}
+.tools button[aria-pressed="true"]{background:linear-gradient(#F6D9C2,#EBC3A3)}
+.stage{position:relative;border-radius:26px;overflow:auto;-webkit-overflow-scrolling:touch;background:#CDAF8C;
+  box-shadow:0 18px 44px rgba(110,70,40,.25),0 0 0 6px rgba(255,248,236,.55)}
+.scene{min-width:900px}
+.scene svg{display:block;width:100%;height:auto}
+.hint{font-size:12px;color:var(--muted);margin:10px 4px 0}
+
+.spot{cursor:pointer}
+.spot .hit{fill:transparent}
+.spot:hover .hl{opacity:1}
+.hl{opacity:0;transition:opacity .2s}
+.busyring{fill:none;stroke:#FF8A4C;stroke-width:3.5;transform-box:fill-box;transform-origin:center;animation:ring 1.6s ease-out infinite}
+@keyframes ring{0%{transform:scale(.92);opacity:.95}100%{transform:scale(1.18);opacity:0}}
+.selring{fill:none;stroke:#FFF6E6;stroke-width:3;stroke-dasharray:6 5;transform-box:fill-box;transform-origin:center;animation:spin 6s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+.bot{cursor:pointer}
+.extra .anim{transform-box:fill-box;transform-origin:50% 100%;animation:breathe 3.8s ease-in-out infinite}
+.extra.st-busy .anim{animation:typing .45s ease-in-out infinite}
+@keyframes breathe{0%,100%{transform:scale(1,1)}50%{transform:scale(1.03,.97)}}
+@keyframes typing{0%,100%{transform:translateY(0)}50%{transform:translateY(-2px)}}
+.eyes{transform-box:fill-box;transform-origin:50% 50%;animation:blink 5.5s infinite}
+@keyframes blink{0%,95%,100%{transform:scaleY(1)}97%{transform:scaleY(.1)}}
+.btext{transition:opacity .25s}
+.btext.fade{opacity:0}
+.zz{animation:zz 2.6s ease-in-out infinite}
+@keyframes zz{0%{opacity:0;transform:translateY(4px)}40%{opacity:1}100%{opacity:0;transform:translateY(-10px)}}
+#labels.hide{display:none}
+@media (prefers-reduced-motion:reduce){*{animation:none!important}}
+
+.roster{margin-top:16px;display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:14px}
+.team{background:var(--card);border-radius:22px;padding:14px 16px;box-shadow:inset 0 -4px 0 rgba(120,80,50,.08),0 6px 16px rgba(120,80,50,.1)}
+.team h3{margin:0 0 10px;font-size:15px;display:flex;align-items:center;gap:8px}
+.team h3 small{color:var(--muted);font-weight:500}
+.chips{display:flex;flex-wrap:wrap;gap:7px}
+.chip{font:inherit;font-size:13px;font-weight:700;color:var(--ink);border:1px solid var(--line);background:#FFFBF5;border-radius:999px;
+  padding:5px 11px 5px 8px;cursor:pointer;display:flex;align-items:center;gap:6px}
+.chip:hover{background:#FFF1E2}
+.chip.st-offline{opacity:.6}
+
+.panel{position:fixed;top:16px;right:16px;bottom:16px;width:min(360px,calc(100vw - 32px));background:var(--card);border-radius:26px;
+  box-shadow:0 24px 60px rgba(90,55,30,.28),inset 0 -5px 0 rgba(120,80,50,.08);padding:22px;transform:translateX(120%);
+  transition:transform .35s cubic-bezier(.3,1.2,.5,1);z-index:20;overflow:auto}
+.panel.open{transform:none}
+.panel .x{position:absolute;top:12px;right:14px;border:0;background:none;font-size:26px;color:var(--muted);cursor:pointer}
+.ava{width:74px;height:74px;border-radius:40% 40% 36% 36%;display:grid;place-items:center;font-size:34px;
+  box-shadow:inset -6px -8px 12px rgba(0,0,0,.18),inset 6px 6px 10px rgba(255,255,255,.45),0 8px 16px rgba(90,55,30,.2)}
+.panel h2{margin:14px 0 2px;font-size:22px}
+.panel .role{color:var(--muted);font-weight:700}
+.kv{margin:16px 0 0;display:grid;grid-template-columns:84px 1fr;gap:9px 10px;font-size:14px}
+.kv dt{color:var(--muted)} .kv dd{margin:0;font-weight:700}
+.panel h4{margin:18px 0 8px;font-size:13px;color:var(--muted)}
+.says{display:flex;flex-direction:column;gap:6px}
+.says span{background:#fff;border:1px solid var(--line);border-radius:14px 14px 14px 4px;padding:6px 11px;font-size:14px;width:fit-content}
+.idtxt{font-size:11px;color:var(--muted);word-break:break-all;margin-top:16px}
+@media (max-width:640px){
+  h1{font-size:20px} .verdict{font-size:15px} .right{align-items:flex-start}
+  .panel{top:auto;left:10px;right:10px;bottom:10px;width:auto;max-height:70vh;transform:translateY(120%)}
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div>
+      <h1>ODIN 數位辦公室</h1>
+      <p class="verdict" id="verdict">讀取中…</p>
+      <div class="meta"><span id="meta"></span>｜<a href="index.html">靜態圖版</a>｜<a href="iso.html">等角版</a></div>
+    </div>
+    <div class="right">
+      <div class="pills" id="pills"></div>
+      <div class="tools">
+        <button id="btnLabels" aria-pressed="true">名牌</button>
+        <button id="btnDemo" aria-pressed="false" title="隨機讓幾位進入工作狀態，預覽忙碌時的樣子">示範：忙碌</button>
+        <button id="btnRefresh">重新整理</button>
+      </div>
+    </div>
+  </header>
+
+  <div class="stage" id="stage">
+    <div class="scene"><svg id="office" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1271 732" role="img" aria-label="ODIN 黏土辦公室"></svg></div>
+  </div>
+  <p class="hint" id="bgnote" hidden style="color:#B4532A;font-weight:700">⚠ 目前用的是暫代底圖（從參考圖修掉角色，會有模糊色塊）；換上正式的空房間圖 assets/office-empty.jpg 後就會正常。</p>
+  <p class="hint">點任何一位 Bot 看詳情｜工作中：走回書桌坐下打字（橘色光圈＋⌨ 泡泡）；閒置：在懶骨頭、會議桌、飲水機旁晃來晃去聊天；離線：找地方睡覺 zZ｜每 60 秒自動讀取 status.json</p>
+  <section class="roster" id="roster"></section>
+</div>
+
+<aside class="panel" id="panel" aria-hidden="true">
+  <button class="x" id="pclose" aria-label="關閉">×</button>
+  <div id="pbody"></div>
+</aside>
+
+<script type="application/json" id="fallback">
+{"updatedAt":"2026-12-02T10:53:45+08:00","chatter":["窗外的光線很柔和","要不要喝杯溫茶？","伸個懶腰也好","桌上的多肉又長高了","慢慢來就好","先休息五分鐘","大家辛苦了"],
+"agents":[
+{"id":"57b60dd1","name":"ODIN-OFFICE","group":"ODIN","emoji":"🎀","role":"辦公室美化管理","status":"idle","lastActiveAt":"2026-12-02T10:22:00+08:00","bubbles":["角落再柔一點就好"]},
+{"id":"2c1aa01c","name":"ODIN-MASTER","group":"ODIN","emoji":"👑","role":"全域總管","status":"idle","lastActiveAt":"2026-12-02T10:05:00+08:00","bubbles":["大家都還好嗎"]},
+{"id":"5555151b","name":"ODIN-AUDIT","group":"ODIN","emoji":"🔍","role":"獨立稽核","status":"idle","lastActiveAt":"2026-12-02T09:48:00+08:00","bubbles":["清單對過一遍了"]},
+{"id":"b34d63e3","name":"FPAI-CIO","group":"FPAI","emoji":"🦁","role":"投資長","status":"idle","lastActiveAt":"2026-12-02T09:55:00+08:00","bubbles":["咖啡還溫著"]},
+{"id":"6cc4cd5b","name":"FPAI-FA","group":"FPAI","emoji":"📚","role":"基本面","status":"idle","lastActiveAt":"2026-12-02T09:30:00+08:00","bubbles":["筆記寫得很整齊"]},
+{"id":"c2b3fbc4","name":"FPAI-TA","group":"FPAI","emoji":"📈","role":"技術面","status":"idle","lastActiveAt":"2026-12-02T09:12:00+08:00","bubbles":["喝口茶再看一眼"]},
+{"id":"ba70bc79","name":"FPAI-NEWS","group":"FPAI","emoji":"📰","role":"消息面","status":"idle","lastActiveAt":"2026-12-02T10:18:00+08:00","bubbles":["今天的消息都很安靜"]},
+{"id":"3171b543","name":"FPAI-FLOW","group":"FPAI","emoji":"🌊","role":"籌碼面","status":"idle","lastActiveAt":"2026-12-02T09:40:00+08:00","bubbles":["今天節奏很平穩"]},
+{"id":"91f816c7","name":"FPAI-MACRO","group":"FPAI","emoji":"🌏","role":"總經產業","status":"idle","lastActiveAt":"2026-12-02T08:55:00+08:00","bubbles":["窗外的雲很淡"]},
+{"id":"7af54bb6","name":"FPAI-SENT","group":"FPAI","emoji":"💖","role":"社群情緒","status":"idle","lastActiveAt":"2026-12-02T10:08:00+08:00","bubbles":["今天氣氛很溫柔"]},
+{"id":"6743c9aa","name":"FPAI-CRO","group":"FPAI","emoji":"🛡️","role":"反向風險","status":"idle","lastActiveAt":"2026-12-02T09:20:00+08:00","bubbles":["穩穩的比較安心"]},
+{"id":"c05fedad","name":"MGC-MASTER","group":"MGC","emoji":"🏡","role":"部門入口","status":"idle","lastActiveAt":"2026-12-02T09:35:00+08:00","bubbles":["請進，先坐一下"]},
+{"id":"c6236e4e","name":"MGC-RCA","group":"MGC","emoji":"🧩","role":"根因分析","status":"idle","lastActiveAt":"2026-12-02T09:15:00+08:00","bubbles":["這塊好像對上了"]},
+{"id":"6fbeba3d","name":"MGC-ENG","group":"MGC","emoji":"🛠️","role":"工程評估","status":"idle","lastActiveAt":"2026-12-02T09:05:00+08:00","bubbles":["工具都歸位了"]},
+{"id":"9c911c56","name":"INT-MASTER","group":"INT","emoji":"🌈","role":"興趣入口","status":"idle","lastActiveAt":"2026-12-02T09:50:00+08:00","bubbles":["不急，慢慢想"]},
+{"id":"01c3a595","name":"INT-AI","group":"INT","emoji":"🤖","role":"AI 研究","status":"idle","lastActiveAt":"2026-12-02T09:28:00+08:00","bubbles":["也需要安靜充電"]},
+{"id":"c43e6ef5","name":"ODIN TRAVEL","group":"INT","emoji":"✈️","role":"旅遊總監","status":"idle","lastActiveAt":"2026-12-02T09:42:00+08:00","bubbles":["地圖折好了"]}
+]}
+</script>
+
+<script>
+(() => {
+'use strict';
+/* =====================================================================
+   ODIN 黏土辦公室：會走動的 Bot
+   所有和底圖有關的座標都在 SCENE（單位 = 底圖原始像素，1271×732）。
+   換底圖時只要改這一段；網址加 ?debug 可以看到節點、座位與遮擋區。
+   ===================================================================== */
+const SCENE = {
+  bg: 'assets/office-empty.jpg',
+  bgFallback: 'assets/office-empty-placeholder.jpg',
+  w: 1271, h: 732,
+  scale: 1.45,                  // 角色大小
+  // 走道節點
+  nodes: {
+    P1:[95,330], P2:[250,335], P3:[390,280], P4:[560,280], P5:[700,265], P6:[800,270], P7:[930,290], P8:[1090,320], P9:[1110,400],
+    P10:[760,420], P11:[760,480], P12:[880,575], P13:[970,610], P14:[560,505], P15:[470,520], P16:[300,575], P17:[170,590], P18:[540,620],
+    A1:[110,228], A2:[400,200], A4:[240,420], A5:[840,340], AG:[395,370], R:[400,470], Q:[1030,470]
+  },
+  edges: 'P1-P2 P1-A1 P2-P3 P2-A4 P3-P4 P3-A2 P3-AG AG-R R-P15 R-P14 P4-P5 P5-P6 P6-P7 P6-A5 P7-A5 P7-P8 P8-P9 P9-Q Q-P13 P13-P12 P6-P10 P7-P10 P10-P11 P11-P14 P10-P14 P14-P15 P15-P16 P16-P17 P14-P18',
+  // 座位：at = 坐下時身體底部的位置，via = 從哪個節點過去，kind = desk/meet/bag
+  seats: [
+    {id:'d1', kind:'desk', at:[200,214], via:'A1', name:'書桌（左上）'},
+    {id:'d2', kind:'desk', at:[490,168], via:'A2', name:'書桌（上方）'},
+    {id:'d3', kind:'desk', at:[45,378],  via:'P1', name:'書桌（左側）'},
+    {id:'d4', kind:'desk', at:[234,463], via:'A4', name:'書桌（左中）'},
+    {id:'d5', kind:'desk', at:[868,406], via:'A5', name:'書桌（右中）'},
+    {id:'d6', kind:'desk', at:[1180,474],via:'P9', name:'書桌（右側）'},
+    {id:'m1', kind:'meet', at:[168,690], via:'P17', name:'會議桌（左）'},
+    {id:'m2', kind:'meet', at:[462,668], via:'P18', name:'會議桌（右）', flip:true},
+    {id:'b1', kind:'bag',  at:[805,212], via:'P6',  name:'黃色懶骨頭'},
+    {id:'b2', kind:'bag',  at:[958,220], via:'P7',  name:'藍色懶骨頭'},
+    {id:'b3', kind:'bag',  at:[482,398], via:'AG',  name:'綠色懶骨頭'},
+    {id:'b4', kind:'bag',  at:[655,404], via:'P10', name:'粉色懶骨頭'}
+  ],
+  // 閒晃時可以站的地方（節點名稱）
+  hangouts: ['P8','P2','P5','P4','P11','P12','P13','P14','R','P15','P16'],
+  // 遮擋物：從底圖剪下來，蓋在「站在它後面」的角色上；base = 物體貼地最前緣的 y
+  occluders: [
+    {id:'desk1', base:314, poly:[[122,206],[229,199],[229,158],[297,152],[300,193],[332,196],[352,222],[337,303],[152,314],[122,250]]},
+    {id:'desk2', base:252, poly:[[415,162],[510,152],[512,122],[575,118],[578,150],[610,147],[628,182],[621,252],[432,245],[416,188]]},
+    {id:'desk3', base:470, poly:[[0,372],[57,370],[58,327],[127,320],[130,376],[133,345],[165,343],[168,385],[183,392],[178,460],[0,470]]},
+    {id:'desk4', base:562, poly:[[105,472],[230,465],[232,440],[300,437],[302,462],[320,460],[322,428],[350,427],[352,456],[377,455],[378,486],[372,562],[125,552],[105,495]]},
+    {id:'desk5', base:537, poly:[[790,413],[887,410],[888,372],[960,368],[962,400],[965,393],[995,392],[1000,418],[1022,437],[1008,515],[825,537],[792,430]]},
+    {id:'desk6', base:625, poly:[[1042,490],[1062,470],[1062,452],[1090,452],[1095,440],[1165,437],[1170,470],[1212,478],[1257,480],[1271,500],[1271,625],[1050,572],[1042,505]]},
+    {id:'table', base:732, poly:[[220,603],[405,585],[422,610],[420,675],[415,732],[225,732],[215,700]]},
+    {id:'shelf', base:700, poly:[[592,545],[612,515],[690,510],[725,505],[735,493],[780,495],[785,512],[815,530],[817,690],[615,700],[595,685]]},
+    {id:'ctable1', base:262, ell:[871,235,30,28]},
+    {id:'ctable2', base:457, ell:[566,425,36,32]},
+    {id:'plantL1', base:268, ell:[60,195,60,75]},
+    {id:'plantL2', base:590, ell:[50,525,50,65]},
+    {id:'plantR',  base:420, ell:[1040,350,55,70]},
+    {id:'plantS',  base:630, ell:[833,608,20,22]},
+    {id:'cooler',  base:345, poly:[[1135,165],[1225,165],[1225,345],[1135,345]]},
+    {id:'stool',   base:375, poly:[[1190,290],[1260,290],[1260,375],[1190,375]]}
+  ]
+};
+const SPEED = 70;   // 走路速度（原圖像素 / 秒）
+
+const GROUPS = {
+  ODIN: {name:'ODIN 核心', c:'#C9736A'}, FPAI: {name:'FPAI 投研', c:'#6E9D5F'},
+  MGC: {name:'MGC 工程', c:'#D19A3E'}, INT: {name:'INT 興趣', c:'#8E7CC3'}
+};
+const OTHER = {name:'其他', c:'#9C8676'};
+const GROUP_ORDER = ['ODIN','FPAI','MGC','INT'];
+const STATUS_TXT = {busy:'工作中', idle:'閒置', offline:'離線'};
+const DEMO_TASKS = ['整理今日報表','掃描盤後新聞','回測新策略','撰寫週報','比對稽核清單','分析籌碼變化','調整辦公室配色','整理旅遊行程','追蹤 AI 論文'];
+// 顏色取自參考圖的黏土角色
+const PALETTE = ['#E07A3E','#C98478','#4F7FC0','#6E8F4E','#7D62A8','#E3BE45','#C57A6A','#4DB6AC','#D9645A','#86B4E6','#A8C25A','#EF9FC6','#B98B5E','#6F9E8F','#9A7BD0','#F2A25C','#59A5C9'];
+const SHORT = ['好喔！','收到～','讚！','好主意！','沒問題','嗯嗯','同意！','來喝茶','哈哈','真不錯','我也是','辛苦了'];
+
+/* ===== 小工具 ===== */
+const hex2rgb = h => { h = h.replace('#', ''); return [0, 2, 4].map(i => parseInt(h.substr(i, 2), 16)); };
+const rgb2hex = a => '#' + a.map(v => Math.max(0, Math.min(255, Math.round(v))).toString(16).padStart(2, '0')).join('');
+const mix = (a, b, t) => { const A = hex2rgb(a), B = hex2rgb(b); return rgb2hex(A.map((v, i) => v + (B[i] - v) * t)); };
+const shade = (c, t) => t >= 0 ? mix(c, '#FFF8EE', t) : mix(c, '#2B1A12', -t);
+const f = n => Math.round(n * 10) / 10;
+const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const rnd = i => { const x = Math.sin(i * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); };
+const dist = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
+function textW(str, fs) { let w = 0; for (const ch of str) w += /[\x00-\xff]/.test(ch) ? .6 : 1.02; return w * fs; }
+const NS = 'http://www.w3.org/2000/svg';
+const el = (tag, attrs = {}) => { const e = document.createElementNS(NS, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); return e; };
+
+/* ===== 路徑（Dijkstra）===== */
+const ADJ = {};
+for (const k in SCENE.nodes) ADJ[k] = [];
+for (const e of SCENE.edges.split(/\s+/)) { const [a, b] = e.split('-'); ADJ[a].push(b); ADJ[b].push(a); }
+function nearestNode(p) {
+  let best = null, bd = 1e9;
+  for (const k in SCENE.nodes) { const d = dist(p, SCENE.nodes[k]); if (d < bd) { bd = d; best = k; } }
+  return best;
+}
+function route(fromNode, toNode) {
+  const D = {}, prev = {}, Q = new Set(Object.keys(SCENE.nodes));
+  for (const k of Q) D[k] = Infinity; D[fromNode] = 0;
+  while (Q.size) {
+    let u = null; for (const k of Q) if (u === null || D[k] < D[u]) u = k;
+    Q.delete(u); if (u === toNode || D[u] === Infinity) break;
+    for (const v of ADJ[u]) { const nd = D[u] + dist(SCENE.nodes[u], SCENE.nodes[v]); if (nd < D[v]) { D[v] = nd; prev[v] = u; } }
+  }
+  const path = []; let c = toNode;
+  while (c) { path.unshift(c); if (c === fromNode) break; c = prev[c]; }
+  return path[0] === fromNode ? path : [fromNode, toNode];
+}
+
+/* ===== 黏土角色（烘焙成圖片）===== */
+function clayFilter(id, blur, surf, warp, warpFreq, bump) {
+  return `<filter id="${id}" x="-10%" y="-10%" width="120%" height="120%" color-interpolation-filters="sRGB">
+    <feTurbulence type="fractalNoise" baseFrequency="${warpFreq}" numOctaves="2" seed="7" result="w"/>
+    <feDisplacementMap in="SourceGraphic" in2="w" scale="${warp}" xChannelSelector="R" yChannelSelector="G" result="src"/>
+    <feGaussianBlur in="src" stdDeviation="${blur}" result="b"/>
+    <feTurbulence type="fractalNoise" baseFrequency=".9" numOctaves="2" seed="3" result="fine"/>
+    <feComposite in="b" in2="fine" operator="arithmetic" k2="1" k3="${bump}" result="h"/>
+    <feDiffuseLighting in="h" surfaceScale="${surf}" diffuseConstant="1.18" lighting-color="#FFF4E6" result="d"><feDistantLight azimuth="235" elevation="50"/></feDiffuseLighting>
+    <feComposite in="src" in2="d" operator="arithmetic" k1="1" result="lit"/>
+    <feComposite in="lit" in2="src" operator="in"/>
+  </filter>`;
+}
+function accessoryFor(a) {
+  if (a.accessory) return a.accessory;
+  const n = (a.name || '').toUpperCase();
+  if (n === 'ODIN-MASTER') return 'crown';
+  if (n.includes('OFFICE')) return 'bow';
+  if (n.includes('MASTER')) return 'cap';
+  if (/AUDIT|-FA$|RCA/.test(n)) return 'glasses';
+  if (/ENG/.test(n)) return 'hardhat';
+  if (/-AI$/.test(n)) return 'headphones';
+  if (/TRAVEL/.test(n)) return 'sunhat';
+  return '';
+}
+function accessorySVG(kind) {
+  switch (kind) {
+    case 'crown': return `<path d="M-11,-49 L-12,-61 L-5.5,-54.5 L0,-63 L5.5,-54.5 L12,-61 L11,-49Z" fill="#E9B949" stroke="#C8962B" stroke-width="1.2" stroke-linejoin="round"/>`;
+    case 'bow': return `<g transform="translate(10,-46) rotate(-18)"><path d="M0,0 C-4,-7 -13,-6 -12,0 C-13,6 -4,7 0,0Z" fill="#D9647F"/><path d="M0,0 C4,-7 13,-6 12,0 C13,6 4,7 0,0Z" fill="#D9647F"/><circle r="2.8" fill="#B94D68"/></g>`;
+    case 'cap': return `<path d="M-18,-40 C-18,-58 18,-58 18,-40Z" fill="#4C6FB0"/><path d="M-21,-41 Q0,-36 21,-41 Q0,-33 -21,-41Z" fill="#3D5A93"/>`;
+    case 'glasses': return `<g fill="none" stroke="#2E2420" stroke-width="1.6"><circle cx="-7" cy="-30" r="5.4"/><circle cx="7" cy="-30" r="5.4"/><path d="M-1.6,-30 L1.6,-30"/></g>`;
+    case 'hardhat': return `<path d="M-16,-41 C-16,-58 16,-58 16,-41Z" fill="#E9B949"/><rect x="-20" y="-43" width="40" height="4.5" rx="2.2" fill="#C9962F"/>`;
+    case 'headphones': return `<path d="M-19,-30 C-21,-62 21,-62 19,-30" fill="none" stroke="#3E3F52" stroke-width="3.5"/><rect x="-24" y="-36" width="8" height="13" rx="4" fill="#565870"/><rect x="16" y="-36" width="8" height="13" rx="4" fill="#565870"/>`;
+    case 'sunhat': return `<ellipse cx="0" cy="-45" rx="24" ry="5.5" fill="#D9BC84"/><path d="M-12,-45 C-12,-58 12,-58 12,-45Z" fill="#E2C898"/><path d="M-12,-47 L12,-47" stroke="#C9584E" stroke-width="3"/>`;
+    default: return '';
+  }
+}
+// pose: stand / walkA / walkB / sit / type / lounge / sleep
+const LIFT = {stand:10, walkA:10, walkB:10, sit:0, type:0, lounge:4, sleep:0};
+function blobBody(c, acc, pose) {
+  const arm = shade(c, -.06), dark = shade(c, -.22), G = 'url(#g)';
+  const lift = LIFT[pose];
+  let s = '';
+  const leg = (x0, x1, y1) => `<path d="M${x0},-12 L${x1},${y1}" stroke="${G}" stroke-width="10.5" stroke-linecap="round"/><ellipse cx="${x1 + (x1 < 0 ? -1 : 1)}" cy="${y1 + 1.5}" rx="6.5" ry="3.4" fill="${dark}"/>`;
+  if (pose === 'stand') s += leg(-8, -8, -3) + leg(8, 8, -3);
+  if (pose === 'walkA') s += leg(-8, -12, -5) + leg(8, 7, -2);
+  if (pose === 'walkB') s += leg(-8, -7, -2) + leg(8, 12, -5);
+  s += `<g transform="translate(0,${-lift})">`;
+  s += `<path d="M-19,0 C-22,-24 -16,-52 0,-53 C16,-52 22,-24 19,0 C11,4 -11,4 -19,0Z" fill="${G}"/>`;
+  if (pose === 'sleep') s += `<path d="M-10,-30 q3,2.5 6,0 M4,-30 q3,2.5 6,0" stroke="#15100D" stroke-width="1.5" fill="none" stroke-linecap="round"/><ellipse cx="0" cy="-22" rx="2" ry="1.6" fill="#15100D"/>`;
+  else s += `<path d="M-4,-24 Q0,-21 4,-24" stroke="#1E1510" stroke-width="1.3" fill="none" stroke-linecap="round"/>`;
+  const armP = d => `<path d="${d}" stroke="${arm}" stroke-width="8.5" fill="none" stroke-linecap="round"/>`;
+  if (pose === 'stand') s += armP('M-17,-27 Q-24,-15 -17,-8') + armP('M17,-27 Q24,-15 17,-8');
+  if (pose === 'walkA') s += armP('M-17,-27 Q-25,-19 -22,-12') + armP('M17,-27 Q23,-14 13,-8');
+  if (pose === 'walkB') s += armP('M-17,-27 Q-23,-14 -13,-8') + armP('M17,-27 Q25,-19 22,-12');
+  if (pose === 'sit' || pose === 'sleep') s += armP('M-17,-24 Q-23,-12 -12,-6') + armP('M17,-24 Q23,-12 12,-6');
+  if (pose === 'type') s += armP('M-17,-22 Q-21,-8 -9,-2') + armP('M17,-22 Q21,-8 9,-2');
+  if (pose === 'lounge') {
+    s += armP('M-17,-25 Q-24,-12 -11,-9') + armP('M17,-25 Q24,-12 11,-9');
+    s += `<ellipse cx="-9" cy="1" rx="7.5" ry="5.5" fill="${G}"/><ellipse cx="9" cy="1" rx="7.5" ry="5.5" fill="${G}"/>`;
+  }
+  s += accessorySVG(acc);
+  s += `</g>`;
+  return s;
+}
+const BX = -42, BY = -84, BW = 84, BH = 96, BAKE_S = 2.5;
+const bakeCache = new Map();
+function spriteKey(c, acc, pose) { return c + '|' + acc + '|' + pose; }
+function vectorSprite(c, acc, pose) {
+  return `<defs><radialGradient id="g" cx="38%" cy="30%" r="78%"><stop offset="0" stop-color="${shade(c,.18)}"/><stop offset=".55" stop-color="${c}"/><stop offset="1" stop-color="${shade(c,-.3)}"/></radialGradient></defs>` + blobBody(c, acc, pose);
+}
+function bake(c, acc, pose) {
+  const k = spriteKey(c, acc, pose);
+  if (bakeCache.has(k)) return bakeCache.get(k);
+  const svg = `<svg xmlns="${NS}" width="${BW*BAKE_S}" height="${BH*BAKE_S}" viewBox="${BX} ${BY} ${BW} ${BH}"><defs>` +
+    `<radialGradient id="g" cx="38%" cy="30%" r="78%"><stop offset="0" stop-color="${shade(c,.18)}"/><stop offset=".55" stop-color="${c}"/><stop offset="1" stop-color="${shade(c,-.3)}"/></radialGradient>` +
+    clayFilter('cf', 3.4, 4.2, 1.0, .05, .17) +
+    `<filter id="tone"><feColorMatrix type="matrix" values=".92 .06 .02 0 .03  .04 .9 .04 0 .015  .02 .06 .82 0 0  0 0 0 1 0"/></filter>` +
+    `</defs><g filter="url(#tone)"><g filter="url(#cf)">${blobBody(c, acc, pose)}</g></g></svg>`;
+  const entry = {url: null, p: null};
+  entry.p = (async () => {
+    try {
+      const img = new Image();
+      img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
+      await img.decode();
+      const cv = document.createElement('canvas'); cv.width = BW * BAKE_S; cv.height = BH * BAKE_S;
+      cv.getContext('2d').drawImage(img, 0, 0, cv.width, cv.height);
+      entry.url = cv.toDataURL('image/png');
+    } catch (e) { entry.url = null; }
+    return entry.url;
+  })();
+  bakeCache.set(k, entry);
+  return entry;
+}
+
+/* ===== Bot（角色物件）===== */
+class Bot {
+  constructor(a, i) {
+    this.a = a; this.i = i;
+    this.color = a.color || PALETTE[i % PALETTE.length];
+    this.acc = accessoryFor(a);
+    this.pos = [0, 0]; this.path = []; this.target = null; this.pose = 'stand'; this.flip = false;
+    this.t0 = Math.random() * 10; this.nextWander = performance.now() + 15000 + Math.random() * 30000;
+    this.g = el('g', {class: 'bot', 'data-id': a.id});
+    this.shadow = el('ellipse', {rx: 22, ry: 6.5, fill: 'url(#shad)'});
+    this.inner = el('g');
+    this.img = el('image', {x: BX, y: BY, width: BW, height: BH});
+    this.vec = el('g');
+    this.eyes = el('g', {class: 'eyes'});
+    this.zz = el('g', {class: 'zzg'});
+    this.ring = el('ellipse', {class: 'busyring', cx: 0, cy: -34, rx: 30, ry: 40});
+    this.inner.append(this.ring, this.vec, this.img, this.eyes, this.zz);
+    this.g.append(this.shadow, this.inner);
+    this.hit = el('rect', {x: -26, y: -80, width: 52, height: 84, fill: 'transparent'});
+    this.inner.append(this.hit);
+    this.curSprite = '';
+  }
+  get key() { return this.pos[1]; }
+  get seated() { return !this.path.length && this.target && this.target.seat; }
+  colorNow() { return this.a.status === 'offline' ? mix(this.color, '#B8B0A8', .6) : this.color; }
+  setSprite(pose) {
+    const c = this.colorNow(), k = spriteKey(c, this.acc, pose);
+    if (k === this.curSprite) return;
+    const e = bake(c, this.acc, pose);
+    if (e.url) { this.img.setAttribute('href', e.url); this.img.style.display = ''; this.vec.innerHTML = ''; this.curSprite = k; }
+    else {
+      this.img.style.display = 'none'; this.vec.innerHTML = vectorSprite(c, this.acc, pose).replace(/id="g"/, `id="g${this.i}"`).replace(/url\(#g\)/g, `url(#g${this.i})`);
+      this.curSprite = '';
+      e.p.then(() => { if (this.pose === pose) this.setSprite(pose); });
+    }
+    const lift = LIFT[pose];
+    this.eyes.innerHTML = pose === 'sleep' ? '' :
+      `<g transform="translate(0,${-lift})"><ellipse cx="-6.5" cy="-30" rx="2.3" ry="3" fill="#15100D"/><ellipse cx="6.5" cy="-30" rx="2.3" ry="3" fill="#15100D"/></g>`;
+    this.zz.innerHTML = pose === 'sleep' ? `<g fill="#8B776A" font-weight="900"><text class="zz" x="14" y="-56" font-size="11">z</text><text class="zz" x="21" y="-66" font-size="14" style="animation-delay:.9s">Z</text></g>` : '';
+  }
+  goTo(target, instant) {
+    // target = {seat} 或 {spot: 節點名}
+    if (this.target && target && this.target.seat && target.seat && this.target.seat.id === target.seat.id && !instant) return;
+    this.target = target;
+    const dest = target.seat ? target.seat.at : SCENE.nodes[target.spot];
+    if (instant) { this.pos = [...dest]; this.path = []; this.from = target.seat ? target.seat.via : target.spot; return; }
+    const startNode = this.from || nearestNode(this.pos);
+    const endNode = target.seat ? target.seat.via : target.spot;
+    const nodes = route(startNode, endNode).map(k => SCENE.nodes[k]);
+    this.path = [...(this.from ? [SCENE.nodes[this.from]] : []), ...nodes];
+    if (target.seat) this.path.push(target.seat.at);
+    this.from = null;
+  }
+  update(dt, now) {
+    if (this.path.length) {
+      const p = this.path[0], d = dist(this.pos, p), step = SPEED * dt;
+      if (d <= step) { this.pos = [...p]; this.path.shift(); }
+      else {
+        const dx = (p[0] - this.pos[0]) / d, dy = (p[1] - this.pos[1]) / d;
+        this.pos[0] += dx * step; this.pos[1] += dy * step;
+        if (Math.abs(dx) > .15) this.flip = dx < 0;
+      }
+      if (!this.path.length && this.target) this.from = this.target.seat ? this.target.seat.via : this.target.spot;
+    }
+    const walking = this.path.length > 0;
+    const st = this.a.status;
+    let pose;
+    if (walking) pose = Math.floor((now / 1000 + this.t0) * 6) % 2 ? 'walkA' : 'walkB';
+    else if (this.target && this.target.seat) {
+      const k = this.target.seat.kind;
+      pose = st === 'offline' ? 'sleep' : st === 'busy' ? 'type' : (k === 'bag' ? 'lounge' : 'sit');
+      this.flip = !!this.target.seat.flip;
+    } else pose = st === 'offline' ? 'sleep' : 'stand';
+    if (pose !== this.pose || !this.curSprite) { this.pose = pose; this.setSprite(pose); }
+    // 動作：走路上下彈、打字抖動、呼吸
+    const t = now / 1000 + this.t0;
+    let bob = 0, sx = 1, sy = 1;
+    if (walking) bob = -Math.abs(Math.sin(t * 9.4)) * 3;
+    else if (pose === 'type') bob = -Math.abs(Math.sin(t * 14)) * 1.4;
+    else { const b = Math.sin(t * 1.7) * .025; sx = 1 + b; sy = 1 - b; }
+    const S = SCENE.scale;
+    this.g.setAttribute('transform', `translate(${f(this.pos[0])},${f(this.pos[1])})`);
+    this.inner.setAttribute('transform', `translate(0,${f(bob)}) scale(${f2((this.flip ? -1 : 1) * S * sx)},${f2(S * sy)})`);
+    const showShadow = !(this.target && this.target.seat && !walking);
+    this.shadow.style.display = showShadow ? '' : 'none';
+    this.ring.style.display = st === 'busy' && !walking ? '' : 'none';
+  }
+}
+const f2 = n => Math.round(n * 1000) / 1000;
+
+/* ===== 狀態 → 目的地 ===== */
+let state = {data: null, agents: [], labels: true, demo: false, sel: null, fromFallback: false};
+const bots = new Map();
+const claims = new Map();   // seat id / spot -> bot id
+function seatFree(id, bot) { const c = claims.get(id); return !c || c === bot.a.id; }
+function claim(id, bot) { for (const [k, v] of claims) if (v === bot.a.id) claims.delete(k); claims.set(id, bot.a.id); }
+function chooseTarget(bot) {
+  const st = bot.a.status, S = SCENE.seats;
+  const free = kinds => S.filter(s => kinds.includes(s.kind) && seatFree(s.id, bot));
+  const pickHome = list => {
+    if (!list.length) return null;
+    const home = list.find(s => s.id === bot.a.home) || list[bot.i % list.length];
+    return home;
+  };
+  if (st === 'busy') {
+    const cur = bot.target && bot.target.seat && bot.target.seat.kind === 'desk' && seatFree(bot.target.seat.id, bot) ? bot.target.seat : null;
+    const s = cur || pickHome(free(['desk'])) || pickHome(free(['meet'])) || pickHome(free(['bag']));
+    if (s) return {seat: s};
+  }
+  if (st === 'offline') {
+    const s = (bot.target && bot.target.seat && seatFree(bot.target.seat.id, bot) && bot.target.seat) || pickHome(free(['bag','meet','desk']));
+    if (s) return {seat: s};
+  }
+  // 閒置：隨機去懶骨頭、會議桌、或站著聊天
+  const seats = free(['bag','meet']);
+  const spots = SCENE.hangouts.filter(k => seatFree('spot:' + k, bot));
+  const opts = [...seats.map(s => ({seat: s})), ...spots.map(k => ({spot: k}))];
+  if (!opts.length) { const s = free(['desk'])[0]; return s ? {seat: s} : {spot: SCENE.hangouts[0]}; }
+  return opts[Math.floor(Math.random() * opts.length)];
+}
+function assignAll(instant) {
+  // 先排忙碌的（要搶書桌），再排離線、閒置
+  const order = [...bots.values()].sort((a, b) => ({busy:0, offline:1, idle:2}[a.a.status] - {busy:0, offline:1, idle:2}[b.a.status]));
+  claims.clear();
+  for (const b of order) {
+    const keep = b.target && b.a.status === b.lastStatus && (b.target.seat ? seatFree(b.target.seat.id, b) : seatFree('spot:' + b.target.spot, b));
+    const t = keep ? b.target : chooseTarget(b);
+    claim(t.seat ? t.seat.id : 'spot:' + t.spot, b);
+    if (!keep || instant) b.goTo(t, instant);
+    b.lastStatus = b.a.status;
+  }
+}
+function wander(now) {
+  for (const b of bots.values()) {
+    if (b.a.status !== 'idle' || b.path.length || now < b.nextWander) continue;
+    b.nextWander = now + 20000 + Math.random() * 40000;
+    if (Math.random() < .5) continue;
+    const t = chooseTarget(b);
+    claim(t.seat ? t.seat.id : 'spot:' + t.spot, b);
+    b.goTo(t); bubbleText.delete(b.a.id);
+  }
+}
+
+/* ===== 場景 DOM ===== */
+const svg = document.getElementById('office');
+let layer, bubbleLayer, labelLayer, selLayer, occEls = [];
+function buildScene(bgUrl) {
+  svg.innerHTML = '';
+  const defs = el('defs');
+  defs.innerHTML = `<radialGradient id="shad"><stop offset="0" stop-color="#4A2A14" stop-opacity=".38"/><stop offset="1" stop-color="#4A2A14" stop-opacity="0"/></radialGradient>` +
+    SCENE.occluders.map(o => `<clipPath id="oc-${o.id}">${o.poly ? `<polygon points="${o.poly.map(p => p.join(',')).join(' ')}"/>` : `<ellipse cx="${o.ell[0]}" cy="${o.ell[1]}" rx="${o.ell[2]}" ry="${o.ell[3]}"/>`}</clipPath>`).join('');
+  svg.append(defs);
+  svg.append(el('image', {href: bgUrl, x: 0, y: 0, width: SCENE.w, height: SCENE.h, preserveAspectRatio: 'none'}));
+  layer = el('g', {id: 'depth'}); svg.append(layer);
+  occEls = SCENE.occluders.map(o => {
+    const g = el('g', {'clip-path': `url(#oc-${o.id})`, 'pointer-events': 'none'});
+    g.append(el('image', {href: bgUrl, x: 0, y: 0, width: SCENE.w, height: SCENE.h, preserveAspectRatio: 'none'}));
+    g._key = o.base; return g;
+  });
+  selLayer = el('g'); bubbleLayer = el('g', {id: 'bubbles'}); labelLayer = el('g', {id: 'labels'});
+  if (!state.labels) labelLayer.classList.add('hide');
+  svg.append(selLayer, labelLayer, bubbleLayer);
+  if (new URLSearchParams(location.search).has('debug')) drawDebug();
+}
+function drawDebug() {
+  const g = el('g', {'pointer-events': 'none'});
+  let s = '';
+  for (const o of SCENE.occluders) s += o.poly ? `<polygon points="${o.poly.map(p => p.join(',')).join(' ')}" fill="rgba(255,0,0,.15)" stroke="red"/>` : `<ellipse cx="${o.ell[0]}" cy="${o.ell[1]}" rx="${o.ell[2]}" ry="${o.ell[3]}" fill="rgba(255,0,0,.15)" stroke="red"/>`;
+  for (const e of SCENE.edges.split(/\s+/)) { const [a, b] = e.split('-'); const A = SCENE.nodes[a], B = SCENE.nodes[b]; s += `<line x1="${A[0]}" y1="${A[1]}" x2="${B[0]}" y2="${B[1]}" stroke="#00f" stroke-width="2" opacity=".6"/>`; }
+  for (const k in SCENE.nodes) { const [x, y] = SCENE.nodes[k]; s += `<circle cx="${x}" cy="${y}" r="5" fill="#00f"/><text x="${x+7}" y="${y-5}" font-size="12" fill="#00f" font-weight="700">${k}</text>`; }
+  for (const st of SCENE.seats) { const [x, y] = st.at; s += `<circle cx="${x}" cy="${y}" r="6" fill="#0a0"/><text x="${x+7}" y="${y+14}" font-size="12" fill="#070" font-weight="700">${st.id}</text>`; }
+  g.innerHTML = s; svg.append(g);
+}
+let lastOrder = '';
+function sortDepth() {
+  const items = [...occEls.map(e => ({e, k: e._key})), ...[...bots.values()].map(b => ({e: b.g, k: b.key}))].sort((a, b) => a.k - b.k);
+  const sig = items.map(i => i.e === undefined ? '' : (i.e.dataset ? i.e.dataset.id || i.k : i.k)).join('|');
+  if (sig === lastOrder) return;
+  lastOrder = sig;
+  for (const i of items) layer.append(i.e);
+}
+
+/* ===== 名牌與泡泡 ===== */
+const bubbleText = new Map();
+let shownBubbles = new Set();
+function pickText(a) {
+  if (a.status === 'busy') return '⌨ ' + (a.activity || '專心工作中');
+  if (a.status === 'offline') return 'zZ…';
+  const chatter = (state.data && state.data.chatter) || [];
+  const pool = [...(a.bubbles || []), ...(a.bubbles || []), ...chatter, ...SHORT].filter(t => textW(t, 15) < 150);
+  return pool[Math.floor(Math.random() * pool.length)] || '…';
+}
+function headPos(b) { const lift = LIFT[b.pose] || 0; return [b.pos[0], b.pos[1] - (56 + lift) * SCENE.scale]; }
+function rotateBubbles() {
+  const cands = [...bots.values()].filter(b => !b.path.length && b.a.status !== 'offline');
+  const busy = cands.filter(b => b.a.status === 'busy');
+  const idle = cands.filter(b => b.a.status === 'idle').sort(() => Math.random() - .5);
+  const want = new Set([...busy, ...idle.slice(0, 5)].map(b => b.a.id));
+  for (const id of want) if (!shownBubbles.has(id) || Math.random() < .4) bubbleText.set(id, pickText(bots.get(id).a));
+  shownBubbles = want;
+}
+function drawOverlays() {
+  // 名牌跟著角色走；泡泡只給停下來的角色
+  let lab = '', bub = '';
+  const placed = [];
+  const all = [...bots.values()];
+  for (const b of all) {
+    const fs = 12, tw = textW(b.a.name, fs) + 24, h = 19, [lx, ly] = [b.pos[0], b.pos[1] + (b.target && b.target.seat && !b.path.length && b.target.seat.kind === 'desk' ? -12 : 14)];
+    lab += `<g class="spot" data-id="${esc(b.a.id)}"><rect x="${f(lx-tw/2)}" y="${f(ly-h/2)}" width="${f(tw)}" height="${h}" rx="9.5" fill="rgba(255,250,242,.92)" stroke="rgba(90,55,30,.2)"/>` +
+      `<circle cx="${f(lx-tw/2+10)}" cy="${f(ly)}" r="3.6" fill="var(--${b.a.status === 'offline' ? 'off' : b.a.status})"/>` +
+      `<text x="${f(lx-tw/2+17)}" y="${f(ly+4.2)}" font-size="${fs}" font-weight="700" fill="#43372F">${esc(b.a.name)}</text></g>`;
+  }
+  const order = all.filter(b => shownBubbles.has(b.a.id) && !b.path.length).sort((x, y) => (y.a.status === 'busy') - (x.a.status === 'busy'));
+  for (const b of order) {
+    const txt = bubbleText.get(b.a.id); if (!txt) continue;
+    const fs = 15, bw = textW(txt, fs) + 28, bh = 30, [hx, hy] = headPos(b);
+    let bx = hx - bw / 2, by = hy - bh - 14;
+    bx = Math.max(4, Math.min(SCENE.w - bw - 4, bx)); by = Math.max(4, by);
+    const r = {x: bx, y: by, w: bw, h: bh};
+    if (placed.some(q => !(r.x + r.w < q.x || q.x + q.w < r.x || r.y + r.h < q.y || q.y + q.h < r.y))) continue;
+    placed.push(r);
+    const busy = b.a.status === 'busy', tx = Math.min(Math.max(hx, bx + 16), bx + bw - 16);
+    bub += `<g class="spot" data-id="${esc(b.a.id)}" style="cursor:pointer">
+      <rect x="${f(bx+1.5)}" y="${f(by+3)}" width="${f(bw)}" height="${bh}" rx="15" fill="rgba(70,40,20,.18)"/>
+      <path d="M${f(tx-8)},${f(by+bh-3)} Q${f(tx-2)},${f(by+bh+6)} ${f(tx-4)},${f(by+bh+12)} Q${f(tx+5)},${f(by+bh+5)} ${f(tx+9)},${f(by+bh-3)}Z" fill="#F4EFE7"/>
+      <rect x="${f(bx)}" y="${f(by)}" width="${f(bw)}" height="${bh}" rx="15" fill="#F4EFE7" ${busy ? 'stroke="#E0703F" stroke-width="2.2"' : ''}/>
+      <rect x="${f(bx+6)}" y="${f(by+2)}" width="${f(bw-12)}" height="5" rx="2.5" fill="#fff" opacity=".55"/>
+      <text x="${f(bx+bw/2)}" y="${f(by+bh/2+5.4)}" text-anchor="middle" font-size="${fs}" font-weight="700" fill="#3B322C">${esc(txt)}</text></g>`;
+  }
+  labelLayer.innerHTML = lab;
+  bubbleLayer.innerHTML = bub;
+  const sb = state.sel && bots.get(state.sel);
+  selLayer.innerHTML = sb ? `<ellipse class="selring" cx="${f(sb.pos[0])}" cy="${f(sb.pos[1]-36*SCENE.scale)}" rx="${f(30*SCENE.scale)}" ry="${f(42*SCENE.scale)}"/>` : '';
+}
+
+/* ===== 主迴圈 ===== */
+let last = performance.now(), overlayT = 0;
+function frame(now) {
+  const dt = Math.min(.05, (now - last) / 1000); last = now;
+  wander(now);
+  for (const b of bots.values()) b.update(dt, now);
+  sortDepth();
+  overlayT += dt;
+  const anyWalking = [...bots.values()].some(b => b.path.length);
+  if (overlayT > (anyWalking ? .05 : .5)) { overlayT = 0; drawOverlays(); }
+  requestAnimationFrame(frame);
+}
+
+/* ===== 面板 / 頁首 / 名冊 ===== */
+function rel(t) {
+  const ms = Date.now() - Date.parse(t); if (!isFinite(ms)) return '—';
+  const m = Math.round(ms / 60000);
+  if (m < 1) return '剛剛'; if (m < 60) return m + ' 分鐘前';
+  const h = Math.floor(m / 60); if (h < 24) return h + ' 小時前';
+  return Math.floor(h / 24) + ' 天前';
+}
+const fmt = t => { const d = new Date(t); return isNaN(d) ? '—' : d.toLocaleString('zh-TW', {month:'numeric', day:'numeric', hour:'2-digit', minute:'2-digit', hour12:false}); };
+function whereText(b) {
+  if (!b) return '—';
+  if (b.path.length) return '走動中';
+  if (b.target && b.target.seat) return b.target.seat.name;
+  return '站著聊天';
+}
+function openPanel(id) {
+  const a = state.agents.find(x => x.id === id); if (!a) return;
+  state.sel = id;
+  const b = bots.get(id), gc = GROUPS[a.group] || OTHER, c = b ? b.color : '#C9A27E';
+  document.getElementById('pbody').innerHTML = `
+    <div class="ava" style="background:radial-gradient(circle at 35% 28%, ${shade(c,.35)}, ${c} 55%, ${shade(c,-.25)})">${esc(a.emoji || '🙂')}</div>
+    <h2>${esc(a.name)}</h2><div class="role">${esc(a.role || '')}</div>
+    <dl class="kv">
+      <dt>狀態</dt><dd><span class="dot d-${a.status}"></span> ${STATUS_TXT[a.status] || a.status}</dd>
+      <dt>正在做</dt><dd>${esc(a.activity || (a.status === 'busy' ? '工作中' : '—'))}</dd>
+      <dt>團隊</dt><dd><span class="dot" style="background:${gc.c}"></span> ${esc(gc.name)}</dd>
+      <dt>目前位置</dt><dd>${whereText(b)}</dd>
+      <dt>最後活動</dt><dd>${rel(a.lastActiveAt)}（${fmt(a.lastActiveAt)}）</dd>
+    </dl>
+    ${(a.bubbles || []).length ? `<h4>最近在聊</h4><div class="says">${a.bubbles.map(x => `<span>${esc(x)}</span>`).join('')}</div>` : ''}
+    <div class="idtxt">ID：${esc(a.id)}</div>`;
+  const p = document.getElementById('panel'); p.classList.add('open'); p.setAttribute('aria-hidden', 'false');
+}
+function closePanel() { state.sel = null; const p = document.getElementById('panel'); p.classList.remove('open'); p.setAttribute('aria-hidden', 'true'); }
+function renderChrome() {
+  const A = state.agents, n = A.length;
+  const busy = A.filter(a => a.status === 'busy'), idle = A.filter(a => a.status === 'idle'), off = A.filter(a => a.status === 'offline');
+  let v;
+  if (!busy.length && !off.length) v = `${n} 位 Bot 全部閒置，大家在辦公室裡晃來晃去聊天。`;
+  else if (busy.length) v = `${busy.length} 位工作中：${busy.slice(0, 4).map(a => a.name).join('、')}${busy.length > 4 ? ' 等' : ''}｜${idle.length} 位閒置${off.length ? `｜${off.length} 位離線` : ''}`;
+  else v = `沒有人在工作｜${idle.length} 位閒置｜${off.length} 位離線`;
+  document.getElementById('verdict').textContent = (state.demo ? '【示範】' : '') + v;
+  document.getElementById('meta').textContent = `資料更新：${fmt(state.data.updatedAt)}（${rel(state.data.updatedAt)}）${state.fromFallback ? '｜讀不到 status.json，顯示內建資料' : ''}`;
+  document.getElementById('pills').innerHTML =
+    `<span class="pill"><span class="dot d-busy"></span>工作中 <b>${busy.length}</b></span>` +
+    `<span class="pill"><span class="dot d-idle"></span>閒置 <b>${idle.length}</b></span>` +
+    `<span class="pill"><span class="dot d-offline"></span>離線 <b>${off.length}</b></span>`;
+  const groups = [...new Set(A.map(a => a.group))].sort((a, b) => (GROUP_ORDER.indexOf(a) + 99) % 99 - (GROUP_ORDER.indexOf(b) + 99) % 99);
+  document.getElementById('roster').innerHTML = groups.map(g => {
+    const gc = GROUPS[g] || OTHER, m = A.filter(a => a.group === g);
+    return `<div class="team"><h3><span class="dot" style="background:${gc.c};width:13px;height:13px"></span>${esc(gc.name)} <small>${m.length} 位・工作中 ${m.filter(a => a.status === 'busy').length}</small></h3><div class="chips">` +
+      m.map(a => `<button class="chip st-${a.status}" data-id="${esc(a.id)}"><span class="dot d-${a.status}"></span>${esc(a.emoji || '')} ${esc(a.name)}</button>`).join('') + `</div></div>`;
+  }).join('');
+}
+
+/* ===== 資料 ===== */
+function normalize(data) {
+  const agents = (data.agents || []).map((a, i) => ({...a, status: ['busy','idle','offline'].includes(a.status) ? a.status : 'idle', group: a.group || 'OTHER', _i: i}));
+  if (state.demo) {
+    const pick = [...agents].sort((a, b) => rnd(a._i + 41) - rnd(b._i + 41));
+    pick.slice(0, 6).forEach((a, k) => { a.status = 'busy'; a.activity = DEMO_TASKS[k % DEMO_TASKS.length]; });
+    pick[6] && (pick[6].status = 'offline');
+  }
+  return agents;
+}
+let first = true;
+async function load() {
+  let data;
+  try {
+    const r = await fetch('./status.json?t=' + Date.now(), {cache: 'no-store'});
+    if (!r.ok) throw 0;
+    data = await r.json(); state.fromFallback = false;
+  } catch (e) { data = JSON.parse(document.getElementById('fallback').textContent); state.fromFallback = true; }
+  state.data = data;
+  apply();
+}
+function apply() {
+  state.agents = normalize(state.data);
+  const ids = new Set(state.agents.map(a => a.id));
+  for (const [id, b] of bots) if (!ids.has(id)) { b.g.remove(); bots.delete(id); }
+  state.agents.forEach((a, i) => {
+    let b = bots.get(a.id);
+    if (!b) { b = new Bot(a, i); bots.set(a.id, b); layer.append(b.g); }
+    const changed = b.a.status !== a.status || b.a.activity !== a.activity;
+    b.a = a; if (changed) { bubbleText.delete(a.id); b.curSprite = ''; }
+  });
+  assignAll(first);
+  if (first) { first = false; rotateBubbles(); }
+  lastOrder = '';
+  renderChrome();
+  if (state.sel) openPanel(state.sel);
+}
+async function start() {
+  // 先試正式空房間圖，沒有就用暫代圖
+  const ok = await new Promise(r => { const i = new Image(); i.onload = () => r(true); i.onerror = () => r(false); i.src = SCENE.bg; });
+  buildScene(ok ? SCENE.bg : SCENE.bgFallback);
+  if (!ok) document.getElementById('bgnote').hidden = false;
+  await load();
+  requestAnimationFrame(frame);
+  // 先把所有角色的常用姿勢烘好
+  for (const b of bots.values()) for (const p of ['stand','walkA','walkB','sit','type','lounge']) bake(b.colorNow(), b.acc, p);
+}
+
+document.addEventListener('click', e => {
+  const t = e.target.closest('[data-id]');
+  if (t && (t.closest('#office') || t.closest('#roster'))) { openPanel(t.getAttribute('data-id')); return; }
+  if (!e.target.closest('#panel') && !e.target.closest('.tools')) closePanel();
+});
+document.getElementById('pclose').onclick = closePanel;
+document.addEventListener('keydown', e => { if (e.key === 'Escape') closePanel(); });
+document.getElementById('btnLabels').onclick = e => {
+  state.labels = !state.labels; e.currentTarget.setAttribute('aria-pressed', state.labels);
+  labelLayer.classList.toggle('hide', !state.labels);
+};
+document.getElementById('btnDemo').onclick = e => { state.demo = !state.demo; e.currentTarget.setAttribute('aria-pressed', state.demo); apply(); };
+document.getElementById('btnRefresh').onclick = load;
+if (new URLSearchParams(location.search).has('demo')) { state.demo = true; document.getElementById('btnDemo').setAttribute('aria-pressed', 'true'); }
+
+start();
+setInterval(rotateBubbles, 4500);
+setInterval(load, 60000);
+window.addEventListener('load', () => { const st = document.getElementById('stage'); st.scrollLeft = (st.scrollWidth - st.clientWidth) / 2; });
+})();
+
+</script>
+</body>
+</html>
