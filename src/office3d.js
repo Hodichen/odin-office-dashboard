@@ -249,6 +249,32 @@ function desk(id, x, z, chairC, opts = {}) {
   seats.push({id, kind: 'desk', pos: new THREE.Vector3(x + sx, .5, z - .9), rotY: 0, approach: [x + sx + (opts.appR ? 1.6 : -1.75), z - 1.0], name: opts.name || '書桌', glow});
   return g;
 }
+// 懶骨頭會「吃」人：有人坐下就凹陷、四周鼓起包住角色，帶一點回彈
+const bags = [];
+function deformBag(b) {
+  const p = b.geo.attributes.position, B = b.base, w = b.w;
+  for (let i = 0; i < p.count; i++) {
+    const x = B[i * 3], y = B[i * 3 + 1], z = B[i * 3 + 2];
+    const r2 = x * x + (z - .05) * (z - .05), r = Math.sqrt(r2);
+    const up = Math.max(0, y - .25);
+    const dent = Math.exp(-r2 / .2) * up * .55;                       // 中間被坐下去
+    const rim = Math.exp(-((r - .62) * (r - .62)) / .06);             // 外圈鼓起
+    const k = 1 + .085 * w * rim + .03 * w;
+    p.setXYZ(i, x * k, y - w * dent + w * rim * .05 * up - w * .04 * up, z * k);
+  }
+  p.needsUpdate = true; b.geo.computeVertexNormals();
+}
+function updateBags(dt) {
+  for (const b of bags) {
+    // 彈簧：坐下時往下沉還會晃一下
+    for (let left = Math.min(dt, .5); left > 0; left -= .008) {
+      const h = Math.min(.008, left), acc = (b.target - b.w) * 70 - b.vel * 9;
+      b.vel += acc * h; b.w += b.vel * h;
+    }
+    b.w = Math.max(-.3, Math.min(1.4, b.w));
+    if (Math.abs(b.w - b.shown) > .002) { deformBag(b); b.shown = b.w; }
+  }
+}
 function beanBag(id, x, z, color, rotY = 0, name) {
   const geo = new THREE.SphereGeometry(.78, 48, 32), p = geo.attributes.position, v = new THREE.Vector3();
   for (let i = 0; i < p.count; i++) {
@@ -265,7 +291,9 @@ function beanBag(id, x, z, color, rotY = 0, name) {
   mesh(geo, clay(color, {bump: 2.6, rough: .95}), 0, 0, 0, g);
   addCirc(x, z, .7);
   const dir = new THREE.Vector3(Math.sin(rotY), 0, Math.cos(rotY));
-  seats.push({id, kind: 'bag', pos: new THREE.Vector3(x - dir.x * .08, .5, z - dir.z * .08), rotY, approach: [x + dir.x * 1.15, z + dir.z * 1.15], name});
+  const bag = {geo, base: Float32Array.from(p.array), w: 0, vel: 0, target: 0, shown: -1};
+  bags.push(bag);
+  seats.push({id, kind: 'bag', pos: new THREE.Vector3(x - dir.x * .08, .5, z - dir.z * .08), rotY, approach: [x + dir.x * 1.15, z + dir.z * 1.15], name, bag});
 }
 function coffeeTable(x, z) {
   const g = new THREE.Group(); g.position.set(x, 0, z); statics.add(g);
@@ -542,7 +570,9 @@ class Bot {
     const kind = seat ? this.target.seat.kind : null;
     const tt = t + this.t0;
     // 位置與高度
-    const sitH = seat ? this.target.seat.pos.y : 0;
+    const bagSeat = this.target && this.target.seat && this.target.seat.bag;
+    if (bagSeat) bagSeat.target = Math.max(bagSeat.target, this.sitT * (this.path.length ? 0 : 1));
+    const sitH = seat ? this.target.seat.pos.y - (bagSeat ? Math.max(0, bagSeat.w) * .2 : 0) : 0;
     const standLift = .17 * CH;
     const y = lerp(standLift, sitH, this.sitT);
     this.root.position.set(this.pos.x, y, this.pos.z);
@@ -569,7 +599,7 @@ class Bot {
         tiltX = .22 * s; tiltZ = .1 * s; sq = Math.sin(tt * 1.2) * .02;
       } else if (kind === 'bag') {
         A[0].rotation.x = A[1].rotation.x = -.6; A[0].rotation.z = -.5; A[1].rotation.z = .5;
-        tiltX = -.18 * s; sq = Math.sin(tt * 1.7) * .025;
+        tiltX = -.18 * s; sq = Math.sin(tt * 1.7) * .025 + (bagSeat ? Math.max(0, bagSeat.w) * .06 : 0);
       } else {
         // 站著或坐著聊天：偶爾揮手
         const wave = Math.max(0, Math.sin(tt * .7)) > .97;
@@ -855,7 +885,9 @@ let ovT = 0, useAOnow = true; const perf = {n: 0, acc: 0};
 function frame() {
   timer.update(); const dt = Math.min(.05, timer.getDelta()) * SPEEDUP, t = timer.getElapsed() * SPEEDUP, now = performance.now() * SPEEDUP;
   wander(now);
+  for (const bg of bags) bg.target = 0;
   for (const b of bots.values()) b.update(dt, t);
+  updateBags(dt);
   if (composer && useAOnow) composer.render(); else renderer.render(scene, camera);
   // 太慢就自動降畫質：先關 AO，再降解析度
   perf.n++; perf.acc += dt;
