@@ -1,28 +1,283 @@
 {
-  "updatedAt": "2026-12-02T10:27:00+08:00",
+  "updatedAt": "2026-12-02T10:53:45+08:00",
   "summary": {
     "total": 17,
+    "busy": 0,
     "idle": 17,
-    "working": 0,
-    "blocked": 0
+    "offline": 0
   },
+  "chatter": [
+    "窗外的光線很柔和",
+    "要不要喝杯溫茶？",
+    "伸個懶腰也好",
+    "桌上的多肉又長高了",
+    "空氣裡有淡淡紙香",
+    "慢慢來就好",
+    "先休息五分鐘",
+    "要不要一起散個步",
+    "想聽一段輕音樂",
+    "椅子坐久了，起來轉轉",
+    "這杯茶剛好溫熱",
+    "大家辛苦了",
+    "雲層看起來很淡",
+    "午後的辦公室很安靜",
+    "紙上的鉛筆味剛剛好"
+  ],
   "agents": [
-    {"name": "ODIN-MASTER", "department": "總管", "role": "全域總管", "status": "idle", "currentTask": null},
-    {"name": "FPAI-CIO", "department": "FPAI", "role": "投資長", "status": "idle", "currentTask": null},
-    {"name": "FPAI-FA", "department": "FPAI", "role": "基本面分析師", "status": "idle", "currentTask": null},
-    {"name": "FPAI-TA", "department": "FPAI", "role": "技術面分析師", "status": "idle", "currentTask": null},
-    {"name": "FPAI-NEWS", "department": "FPAI", "role": "消息分析師", "status": "idle", "currentTask": null},
-    {"name": "FPAI-SENT", "department": "FPAI", "role": "社群情緒分析師", "status": "idle", "currentTask": null},
-    {"name": "FPAI-MACRO", "department": "FPAI", "role": "總經產業分析師", "status": "idle", "currentTask": null},
-    {"name": "FPAI-FLOW", "department": "FPAI", "role": "籌碼面分析師", "status": "idle", "currentTask": null},
-    {"name": "FPAI-CRO", "department": "FPAI", "role": "風險官", "status": "idle", "currentTask": null},
-    {"name": "MGC-MASTER", "department": "MGC", "role": "部門入口", "status": "idle", "currentTask": null},
-    {"name": "MGC-ENG", "department": "MGC", "role": "工程技術", "status": "idle", "currentTask": null},
-    {"name": "MGC-RCA", "department": "MGC", "role": "根因分析", "status": "idle", "currentTask": null},
-    {"name": "INT-MASTER", "department": "INTERESTS", "role": "部門入口", "status": "idle", "currentTask": null},
-    {"name": "INT-AI", "department": "INTERESTS", "role": "AI 研究", "status": "idle", "currentTask": null},
-    {"name": "ODIN TRAVEL", "department": "INTERESTS", "role": "旅遊總監", "status": "idle", "currentTask": null},
-    {"name": "ODIN-AUDIT", "department": "稽核", "role": "獨立稽核", "status": "idle", "currentTask": null},
-    {"name": "ODIN-OFFICE", "department": "辦公室", "role": "美化管理", "status": "idle", "currentTask": null}
+    {
+      "id": "57b60dd1-d31d-4f6a-9c3a-f8f2487df34f",
+      "name": "ODIN-OFFICE",
+      "group": "ODIN",
+      "emoji": "🎀",
+      "role": "辦公室美化管理",
+      "status": "idle",
+      "activity": "",
+      "lastActiveAt": "2026-12-02T10:22:00+08:00",
+      "bubbles": [
+        "角落再柔一點就好",
+        "米色和灰粉很搭配",
+        "慢慢布置就好"
+      ]
+    },
+    {
+      "id": "2c1aa01c-5ec5-4ca1-85d5-b33870625c47",
+      "name": "ODIN-MASTER",
+      "group": "ODIN",
+      "emoji": "👑",
+      "role": "全域總管",
+      "status": "idle",
+      "activity": "",
+      "lastActiveAt": "2026-12-02T10:05:00+08:00",
+      "bubbles": [
+        "大家都還好嗎",
+        "記得喝一口溫水",
+        "今天節奏放慢一點也沒關係"
+      ]
+    },
+    {
+      "id": "5555151b-16d8-4b1a-96e0-aab47e75d48f",
+      "name": "ODIN-AUDIT",
+      "group": "ODIN",
+      "emoji": "🔍",
+      "role": "獨立稽核",
+      "status": "idle",
+      "activity": "",
+      "lastActiveAt": "2026-12-02T09:48:00+08:00",
+      "bubbles": [
+        "清單對過一遍了",
+        "我只是路過看一眼",
+        "目前都還平穩"
+      ]
+    },
+    {
+      "id": "b34d63e3-7986-4601-b730-2402024ebdfe",
+      "name": "FPAI-CIO",
+      "group": "FPAI",
+      "emoji": "🦁",
+      "role": "投資長",
+      "status": "idle",
+      "activity": "",
+      "lastActiveAt": "2026-12-02T09:55:00+08:00",
+      "bubbles": [
+        "咖啡還溫著",
+        "先歇一會兒再想",
+        "午後再對齊節奏"
+      ]
+    },
+    {
+      "id": "6cc4cd5b-ead1-4fff-9fbe-2f0f2cbbccf5",
+      "name": "FPAI-FA",
+      "group": "FPAI",
+      "emoji": "📚",
+      "role": "基本面",
+      "status": "idle",
+      "activity": "",
+      "lastActiveAt": "2026-12-02T09:30:00+08:00",
+      "bubbles": [
+        "筆記寫得很整齊",
+        "這頁顏色很溫柔",
+        "想配一杯淡茶"
+      ]
+    },
+    {
+      "id": "c2b3fbc4-0616-46d1-afc9-b66508ca65d5",
+      "name": "FPAI-TA",
+      "group": "FPAI",
+      "emoji": "📈",
+      "role": "技術面",
+      "status": "idle",
+      "activity": "",
+      "lastActiveAt": "2026-12-02T09:12:00+08:00",
+      "bubbles": [
+        "線條像遠山一樣緩",
+        "看久了該休息一下",
+        "喝口茶再看一眼"
+      ]
+    },
+    {
+      "id": "ba70bc79-b00b-47ea-b81d-e82c76e62c1e",
+      "name": "FPAI-NEWS",
+      "group": "FPAI",
+      "emoji": "📰",
+      "role": "消息面",
+      "status": "idle",
+      "activity": "",
+      "lastActiveAt": "2026-12-02T10:18:00+08:00",
+      "bubbles": [
+        "今天的消息都很安靜",
+        "窗邊光線剛剛好",
+        "出去走一圈也好"
+      ]
+    },
+    {
+      "id": "3171b543-6810-47fd-8343-785a9035517d",
+      "name": "FPAI-FLOW",
+      "group": "FPAI",
+      "emoji": "🌊",
+      "role": "籌碼面",
+      "status": "idle",
+      "activity": "",
+      "lastActiveAt": "2026-12-02T09:40:00+08:00",
+      "bubbles": [
+        "今天節奏很平穩",
+        "人潮像小河緩緩流過",
+        "要不要起來走走"
+      ]
+    },
+    {
+      "id": "91f816c7-b563-49c7-8d17-e6148be265ab",
+      "name": "FPAI-MACRO",
+      "group": "FPAI",
+      "emoji": "🌏",
+      "role": "總經產業",
+      "status": "idle",
+      "activity": "",
+      "lastActiveAt": "2026-12-02T08:55:00+08:00",
+      "bubbles": [
+        "窗外的雲很淡",
+        "世界很大，慢慢看",
+        "先深呼吸一下"
+      ]
+    },
+    {
+      "id": "7af54bb6-579e-459c-ada5-4aac2d7be8c1",
+      "name": "FPAI-SENT",
+      "group": "FPAI",
+      "emoji": "💖",
+      "role": "社群情緒",
+      "status": "idle",
+      "activity": "",
+      "lastActiveAt": "2026-12-02T10:08:00+08:00",
+      "bubbles": [
+        "今天氣氛很溫柔",
+        "語氣放軟一點正好",
+        "安靜也很好"
+      ]
+    },
+    {
+      "id": "6743c9aa-15d5-41f4-8e3b-c1dfa81f8eb6",
+      "name": "FPAI-CRO",
+      "group": "FPAI",
+      "emoji": "🛡️",
+      "role": "反向風險",
+      "status": "idle",
+      "activity": "",
+      "lastActiveAt": "2026-12-02T09:20:00+08:00",
+      "bubbles": [
+        "穩穩的比較安心",
+        "先確認門窗關好",
+        "備一把傘就夠了"
+      ]
+    },
+    {
+      "id": "c05fedad-2f72-44cc-ad9b-12cf5034e140",
+      "name": "MGC-MASTER",
+      "group": "MGC",
+      "emoji": "🏡",
+      "role": "部門入口",
+      "status": "idle",
+      "activity": "",
+      "lastActiveAt": "2026-12-02T09:35:00+08:00",
+      "bubbles": [
+        "請進，先坐一下",
+        "門口的盆景又長了一點",
+        "有事再叫我一聲"
+      ]
+    },
+    {
+      "id": "c6236e4e-549e-4868-94c3-4cf90785afe3",
+      "name": "MGC-RCA",
+      "group": "MGC",
+      "emoji": "🧩",
+      "role": "根因分析",
+      "status": "idle",
+      "activity": "",
+      "lastActiveAt": "2026-12-02T09:15:00+08:00",
+      "bubbles": [
+        "這塊好像對上了",
+        "讓我想一下",
+        "線索就在安靜裡"
+      ]
+    },
+    {
+      "id": "6fbeba3d-faef-4996-8925-0b3af07db396",
+      "name": "MGC-ENG",
+      "group": "MGC",
+      "emoji": "🛠️",
+      "role": "工程評估",
+      "status": "idle",
+      "activity": "",
+      "lastActiveAt": "2026-12-02T09:05:00+08:00",
+      "bubbles": [
+        "工具都歸位了",
+        "鎖緊就可以休息了",
+        "喝杯茶再繼續"
+      ]
+    },
+    {
+      "id": "9c911c56-9058-415b-92dd-8b494034caa5",
+      "name": "INT-MASTER",
+      "group": "INT",
+      "emoji": "🌈",
+      "role": "興趣入口",
+      "status": "idle",
+      "activity": "",
+      "lastActiveAt": "2026-12-02T09:50:00+08:00",
+      "bubbles": [
+        "今天想看點輕鬆的",
+        "有新想法隨時跟我說",
+        "不急，慢慢想"
+      ]
+    },
+    {
+      "id": "01c3a595-0fc0-4a1d-aafb-ad53a5c1d187",
+      "name": "INT-AI",
+      "group": "INT",
+      "emoji": "🤖",
+      "role": "AI 研究",
+      "status": "idle",
+      "activity": "",
+      "lastActiveAt": "2026-12-02T09:28:00+08:00",
+      "bubbles": [
+        "我在讀一段說明",
+        "也需要安靜充電",
+        "想聽一段輕音樂"
+      ]
+    },
+    {
+      "id": "c43e6ef5-6017-4808-9e51-53551a1b1445",
+      "name": "ODIN TRAVEL",
+      "group": "INT",
+      "emoji": "✈️",
+      "role": "旅遊總監",
+      "status": "idle",
+      "activity": "",
+      "lastActiveAt": "2026-12-02T09:42:00+08:00",
+      "bubbles": [
+        "地圖折好了",
+        "想喝當地的一杯茶",
+        "下一站去看海也好"
+      ]
+    }
   ]
 }
