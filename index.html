@@ -217,12 +217,12 @@ function box(x, y, z, w, d, h, c, o = {}) {
   const L = [P(x,y+d,t), P(x+w,y+d,t), P(x+w,y+d,z), P(x,y+d,z)];
   const R = [P(x+w,y,t), P(x+w,y+d,t), P(x+w,y+d,z), P(x+w,y,z)];
   const sw = o.sw ?? 2.4;
-  let s = '';
+  let s = o.filter === false ? '' : `<g filter="url(#${o.filter || 'clay'})">`;
   s += poly(L, o.left || c, sw) + (o.noAo ? '' : `<polygon points="${pts(L)}" fill="url(#ao)"/>`);
   s += poly(R, o.right || shade(c, -.17), sw) + (o.noAo ? '' : `<polygon points="${pts(R)}" fill="url(#ao)"/>`);
   s += poly(top, o.top || shade(c, .14), sw) + `<polygon points="${pts(top)}" fill="url(#sheen)"/>`;
   s += `<polyline points="${pts([P(x,y+d,t), P(x+w,y+d,t), P(x+w,y,t)])}" fill="none" stroke="rgba(255,248,236,.55)" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/>`;
-  return s;
+  return s + (o.filter === false ? '' : '</g>');
 }
 function shadowAt(x, y, rx, ry, op = 1) {
   const [cx, cy] = P(x, y, 0);
@@ -231,8 +231,8 @@ function shadowAt(x, y, rx, ry, op = 1) {
 const boxShadow = (x, y, w, d) => shadowAt(x + w / 2 + .15, y + d / 2 + .15, (w + d) * 22 + 10, (w + d) * 11 + 6);
 function cyl(x, y, z, r, h, c) {
   const [bx, by] = P(x, y, z), ty = by - h * ZH, rx = r * 45.25, ry = r * 22.63;
-  return `<path d="M${f(bx-rx)},${f(ty)} L${f(bx-rx)},${f(by)} A${f(rx)} ${f(ry)} 0 0 0 ${f(bx+rx)},${f(by)} L${f(bx+rx)},${f(ty)}Z" fill="url(#${cylGrad(c)})"/>` +
-         `<ellipse cx="${f(bx)}" cy="${f(ty)}" rx="${f(rx)}" ry="${f(ry)}" fill="${shade(c,.2)}" stroke="${shade(c,.38)}" stroke-width=".8"/>`;
+  return `<g filter="url(#clayS)"><path d="M${f(bx-rx)},${f(ty)} L${f(bx-rx)},${f(by)} A${f(rx)} ${f(ry)} 0 0 0 ${f(bx+rx)},${f(by)} L${f(bx+rx)},${f(ty)}Z" fill="url(#${cylGrad(c)})"/>` +
+         `<ellipse cx="${f(bx)}" cy="${f(ty)}" rx="${f(rx)}" ry="${f(ry)}" fill="${shade(c,.2)}" stroke="${shade(c,.38)}" stroke-width=".8"/></g>`;
 }
 function mug(x, y, z, c = '#FFF4E4') {
   const [bx, by] = P(x, y, z);
@@ -245,6 +245,7 @@ function plant(x, y, sz = 1, pot = '#C77B5B', seed = 1) {
   const [tx, ty] = P(x, y, h);
   s += `<ellipse cx="${f(tx)}" cy="${f(ty)}" rx="${f(r*40)}" ry="${f(r*20)}" fill="#6B4A36"/>`;
   const n = 9;
+  s += '<g filter="url(#clayS)">';
   for (let pass = 0; pass < 2; pass++) for (let i = pass; i < n; i += 2) {
     const ang = -80 + i * 160 / (n - 1) + (rnd(seed * 13 + i) - .5) * 14;
     const L = (30 + rnd(seed * 7 + i) * 18) * sz * (1 - Math.abs(ang) / 260);
@@ -252,7 +253,7 @@ function plant(x, y, sz = 1, pot = '#C77B5B', seed = 1) {
     s += `<g transform="translate(${f(tx)},${f(ty-2)}) rotate(${f(ang)})"><path d="M0,0 Q${f(w)},${f(-L*.45)} 0,${f(-L)} Q${f(-w)},${f(-L*.45)} 0,0Z" fill="url(#${pass ? 'leaf' : 'leafD'})"/>` +
          `<path d="M0,-2 L0,${f(-L*.85)}" stroke="rgba(40,70,35,.35)" stroke-width="1"/></g>`;
   }
-  return s;
+  return s + '</g>';
 }
 function succulent(x, y, z) {
   const [bx, by] = P(x, y, z);
@@ -293,22 +294,18 @@ function accessorySVG(kind) {
     default: return '';
   }
 }
-function blobSVG(a, pose) {
+// 角色本體（會被烘成圖片）；眼睛另外疊上去才能眨眼
+function blobBody(a, pose, gid) {
   const off = a.status === 'offline';
   const c = off ? mix(a.color, '#BDB5AE', .55) : a.color;
-  const g = clayGrad(c), arm = shade(c, -.1);
+  const g = gid || clayGrad(c), arm = shade(c, -.1);
   const lift = pose === 'stand' ? 10 : 0;
   let s = '';
   if (pose === 'stand') s += `<path d="M-8,-12 L-8,-2 M8,-12 L8,-2" stroke="url(#${g})" stroke-width="10" stroke-linecap="round"/><ellipse cx="-8.5" cy="-1" rx="6" ry="3" fill="${shade(c,-.2)}"/><ellipse cx="8.5" cy="-1" rx="6" ry="3" fill="${shade(c,-.2)}"/>`;
   s += `<g transform="translate(0,${-lift})">`;
   s += `<path d="M-20,0 C-23,-22 -17,-50 0,-52 C17,-50 23,-22 20,0 C12,4 -12,4 -20,0Z" fill="url(#${g})"/>`;
-  s += `<ellipse cx="-8" cy="-41" rx="6" ry="3.4" fill="#fff" opacity=".35" transform="rotate(-32 -8 -41)"/>`;
-  // 臉
-  if (off) {
-    s += `<path d="M-10,-30 q3,2.5 6,0 M4,-30 q3,2.5 6,0" stroke="#2A1D17" stroke-width="1.5" fill="none" stroke-linecap="round"/>`;
-  } else {
-    s += `<g class="eyes"><ellipse cx="-7" cy="-30" rx="2.6" ry="3.5" fill="#1F1612"/><ellipse cx="7" cy="-30" rx="2.6" ry="3.5" fill="#1F1612"/><circle cx="-6.2" cy="-31.3" r=".95" fill="#fff"/><circle cx="7.8" cy="-31.3" r=".95" fill="#fff"/></g>`;
-  }
+  s += `<ellipse cx="-8" cy="-41" rx="6" ry="3.4" fill="#fff" opacity=".3" transform="rotate(-32 -8 -41)"/>`;
+  if (off) s += `<path d="M-10,-30 q3,2.5 6,0 M4,-30 q3,2.5 6,0" stroke="#2A1D17" stroke-width="1.5" fill="none" stroke-linecap="round"/>`;
   s += `<path d="M-4,-23 Q0,-19.6 4,-23" stroke="#1F1612" stroke-width="1.4" fill="none" stroke-linecap="round"/>`;
   s += `<ellipse cx="-12" cy="-24" rx="3.2" ry="1.9" fill="#FF7F73" opacity=".38"/><ellipse cx="12" cy="-24" rx="3.2" ry="1.9" fill="#FF7F73" opacity=".38"/>`;
   if (pose === 'lounge') s += `<path d="M-17,-25 Q-23,-12 -10,-9 M17,-25 Q23,-12 10,-9" stroke="${arm}" stroke-width="8" fill="none" stroke-linecap="round"/>`;
@@ -316,8 +313,49 @@ function blobSVG(a, pose) {
   if (pose === 'desk' && a.status === 'busy') s += `<path d="M-17,-22 Q-22,-10 -12,-4 M17,-22 Q22,-10 12,-4" stroke="${arm}" stroke-width="8" fill="none" stroke-linecap="round"/>`;
   s += accessorySVG(accessoryFor(a));
   s += '</g>';
-  if (off) s += `<g fill="#8B776A" font-family="var(--font)" font-weight="900"><text class="zz" x="16" y="-52" font-size="11">z</text><text class="zz" x="23" y="-62" font-size="14" style="animation-delay:.9s">Z</text></g>`;
   return s;
+}
+function blobEyes(a, pose) {
+  if (a.status === 'offline') return `<g fill="#8B776A" font-family="var(--font)" font-weight="900"><text class="zz" x="16" y="-52" font-size="11">z</text><text class="zz" x="23" y="-62" font-size="14" style="animation-delay:.9s">Z</text></g>`;
+  const lift = pose === 'stand' ? 10 : 0;
+  return `<g transform="translate(0,${-lift})"><g class="eyes"><ellipse cx="-7" cy="-30" rx="2.6" ry="3.5" fill="#1F1612"/><ellipse cx="7" cy="-30" rx="2.6" ry="3.5" fill="#1F1612"/><circle cx="-6.2" cy="-31.3" r=".95" fill="#fff"/><circle cx="7.8" cy="-31.3" r=".95" fill="#fff"/></g></g>`;
+}
+const bakeKey = (a, pose) => [a.color, a.status === 'offline' ? 'off' : a.status === 'busy' && pose === 'desk' ? 'type' : 'n', pose, accessoryFor(a)].join('|');
+const bakeCache = new Map();
+const BX = -38, BY = -78, BW = 76, BH = 96;   // 烘焙範圍（角色局部座標）
+function blobSVG(a, pose) {
+  const k = bakeKey(a, pose), url = bakeCache.get(k);
+  const body = url ? `<image href="${url}" x="${BX}" y="${BY}" width="${BW}" height="${BH}"/>`
+                   : `<g class="unbaked" data-k="${esc(k)}" data-pose="${pose}">${blobBody(a, pose)}</g>`;
+  return body + blobEyes(a, pose);
+}
+// 把角色連同黏土濾鏡畫成 PNG，只算一次；之後動畫只移動圖片，不重算濾鏡
+async function bakeAgents() {
+  const todo = new Map();
+  for (const a of state.agents) for (const el of document.querySelectorAll(`.agent[data-id="${CSS.escape(a.id)}"] .unbaked`)) {
+    const k = el.getAttribute('data-k'); if (!bakeCache.has(k)) todo.set(k, [a, el.getAttribute('data-pose')]);
+  }
+  const S = 3;
+  await Promise.all([...todo].map(async ([k, [a, pose]]) => {
+    const c = a.status === 'offline' ? mix(a.color, '#BDB5AE', .55) : a.color;
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${BW*S}" height="${BH*S}" viewBox="${BX} ${BY} ${BW} ${BH}"><defs>` +
+      `<radialGradient id="g" cx="36%" cy="28%" r="80%"><stop offset="0" stop-color="${shade(c,.42)}"/><stop offset=".5" stop-color="${c}"/><stop offset="1" stop-color="${shade(c,-.32)}"/></radialGradient>` +
+      clayFilter('clayC', 3.2, 4.5, 1.6, .05, .14) + `</defs><g filter="url(#clayC)">${blobBody(a, pose, 'g')}</g></svg>`;
+    try {
+      const img = new Image();
+      img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
+      await img.decode();
+      const cv = document.createElement('canvas'); cv.width = BW * S; cv.height = BH * S;
+      cv.getContext('2d').drawImage(img, 0, 0, cv.width, cv.height);
+      bakeCache.set(k, cv.toDataURL('image/png'));
+    } catch (e) { /* 失敗就維持向量版（無濾鏡） */ }
+  }));
+  document.querySelectorAll('.unbaked').forEach(el => {
+    const url = bakeCache.get(el.getAttribute('data-k')); if (!url) return;
+    const im = document.createElementNS('http://www.w3.org/2000/svg', 'image');
+    im.setAttribute('href', url); im.setAttribute('x', BX); im.setAttribute('y', BY); im.setAttribute('width', BW); im.setAttribute('height', BH);
+    el.replaceWith(im);
+  });
 }
 function agentG(a, ax, ay, pose, sc = 1) {
   const delay = (rnd(a._i + 3) * 3).toFixed(2);
@@ -400,14 +438,14 @@ function shelfX(y0, dd, h, seed) {                           // 靠左後牆（�
 function beanBag(x, y, c, a) {
   const [X, Y] = P(x, y, 0), g = clayGrad(c), K = 1.3, cx = 0, cy = 0;
   let s = shadowAt(x + .1, y + .1, 52, 23) + `<g transform="translate(${f(X)},${f(Y)}) scale(${K})">`;
-  s += `<path d="M${f(cx-31)},${f(cy-2)} C${f(cx-36)},${f(cy-30)} ${f(cx-16)},${f(cy-44)} ${f(cx)},${f(cy-42)} C${f(cx+18)},${f(cy-44)} ${f(cx+37)},${f(cy-28)} ${f(cx+31)},${f(cy-2)} C${f(cx+18)},${f(cy+9)} ${f(cx-18)},${f(cy+9)} ${f(cx-31)},${f(cy-2)}Z" fill="url(#${g})"/>`;
-  s += `<path d="M${f(cx-12)},${f(cy-36)} q6,6 2,14" stroke="${shade(c,-.18)}" stroke-width="1.4" fill="none" opacity=".6"/>`;
+  s += `<g filter="url(#clayC)"><path d="M${f(cx-31)},${f(cy-2)} C${f(cx-36)},${f(cy-30)} ${f(cx-16)},${f(cy-44)} ${f(cx)},${f(cy-42)} C${f(cx+18)},${f(cy-44)} ${f(cx+37)},${f(cy-28)} ${f(cx+31)},${f(cy-2)} C${f(cx+18)},${f(cy+9)} ${f(cx-18)},${f(cy+9)} ${f(cx-31)},${f(cy-2)}Z" fill="url(#${g})"/>`;
+  s += `<path d="M${f(cx-12)},${f(cy-36)} q6,6 2,14" stroke="${shade(c,-.18)}" stroke-width="1.4" fill="none" opacity=".6"/></g>`;
   let ch = '';
   if (a) {
     ch = agentG(a, cx, cy - 6, 'lounge', 1);
   }
-  const lip = `<ellipse cx="${f(cx)}" cy="${f(cy-3)}" rx="30" ry="11" fill="url(#${g})"/>`;
-  const legs = a ? `<ellipse cx="${f(cx-8)}" cy="${f(cy-1)}" rx="6.5" ry="4.6" fill="url(#${clayGrad(a.color)})" class="agentleg" data-id="${esc(a.id)}"/><ellipse cx="${f(cx+8)}" cy="${f(cy-1)}" rx="6.5" ry="4.6" fill="url(#${clayGrad(a.color)})" data-id="${esc(a.id)}"/>` : '';
+  const lip = `<ellipse cx="${f(cx)}" cy="${f(cy-3)}" rx="30" ry="11" fill="url(#${g})" filter="url(#clayC)"/>`;
+  const legs = a ? `<g filter="url(#clayC)"><ellipse cx="${f(cx-8)}" cy="${f(cy-1)}" rx="6.5" ry="4.6" fill="url(#${clayGrad(a.color)})" class="agentleg" data-id="${esc(a.id)}"/><ellipse cx="${f(cx+8)}" cy="${f(cy-1)}" rx="6.5" ry="4.6" fill="url(#${clayGrad(a.color)})" data-id="${esc(a.id)}"/></g>` : '';
   return s + ch + lip + legs + '</g>';
 }
 function armchair(cx, cy, c, side) {
@@ -418,8 +456,25 @@ function armchair(cx, cy, c, side) {
   return s;
 }
 
+// 黏土材質濾鏡：手捏邊緣（位移）+ 鼓起的邊緣（模糊高度圖打光）+ 指紋壓痕（細噪點）
+function clayFilter(id, blur, surf, warp, warpFreq, bump) {
+  return `<filter id="${id}" x="-8%" y="-8%" width="116%" height="116%" color-interpolation-filters="sRGB">
+    <feTurbulence type="fractalNoise" baseFrequency="${warpFreq}" numOctaves="2" seed="7" result="w"/>
+    <feDisplacementMap in="SourceGraphic" in2="w" scale="${warp}" xChannelSelector="R" yChannelSelector="G" result="src"/>
+    <feGaussianBlur in="src" stdDeviation="${blur}" result="b"/>
+    <feTurbulence type="fractalNoise" baseFrequency=".75" numOctaves="2" seed="3" result="fine"/>
+    <feComposite in="b" in2="fine" operator="arithmetic" k2="1" k3="${bump}" result="h"/>
+    <feDiffuseLighting in="h" surfaceScale="${surf}" diffuseConstant="1.22" lighting-color="#fff" result="d"><feDistantLight azimuth="225" elevation="52"/></feDiffuseLighting>
+    <feSpecularLighting in="h" surfaceScale="${surf}" specularConstant=".32" specularExponent="14" lighting-color="#FFF6E8" result="sp"><feDistantLight azimuth="225" elevation="48"/></feSpecularLighting>
+    <feComposite in="src" in2="d" operator="arithmetic" k1="1" result="lit"/>
+    <feComposite in="sp" in2="src" operator="in" result="sp2"/>
+    <feComposite in="lit" in2="sp2" operator="arithmetic" k2="1" k3=".55" result="all"/>
+    <feComposite in="all" in2="src" operator="in"/>
+  </filter>`;
+}
+
 /* ================= 版面配置 ================= */
-let W = 24, D = 14, H = 2.8;
+let W = 27, D = 16, H = 2.8;
 function buildLayout(agents) {
   const groups = [...GROUP_ORDER.filter(g => agents.some(a => a.group === g)),
                   ...[...new Set(agents.map(a => a.group))].filter(g => !GROUP_ORDER.includes(g))];
@@ -429,19 +484,19 @@ function buildLayout(agents) {
     if (slot % 3) slot += 3 - slot % 3;
     for (const a of agents.filter(a => a.group === g)) {
       const col = slot % 6, row = Math.floor(slot / 6);
-      a.desk = {x: 1.05 + col * 2.25, y: 2.4 + row * 3.6, w: 1.9, d: 1.1, slot, group: g};
+      a.desk = {x: 1.05 + col * 2.6, y: 2.4 + row * 4.0, w: 1.9, d: 1.1, slot, group: g};
       desks.push(a); slot++;
     }
   }
   const rows = Math.ceil(slot / 6);
-  D = Math.max(14, Math.ceil(2.4 + (rows - 1) * 3.6 + 1.1 + 3.6));
+  D = Math.max(16, Math.ceil(2.4 + (rows - 1) * 4.0 + 1.1 + 4.6));
   // 交誼區座位
   const lounge = [
-    {t:'bag', x:17.2, y:2.85}, {t:'bag', x:18.8, y:1.3}, {t:'bag', x:21.4, y:1.7},
-    {t:'bag', x:17.6, y:5.45}, {t:'bag', x:21.45, y:5.55},
-    {t:'meet', x:18.5, y:9.0, side:'back'}, {t:'meet', x:20.6, y:9.0, side:'back'},
-    {t:'meet', x:16.95, y:10.3, side:'left'},
-    {t:'stand', x:21.3, y:12.9}, {t:'stand', x:22.85, y:12.4}
+    {t:'bag', x:19.8, y:2.85}, {t:'bag', x:21.4, y:1.3}, {t:'bag', x:24.0, y:1.7},
+    {t:'bag', x:20.2, y:5.45}, {t:'bag', x:24.05, y:5.55},
+    {t:'meet', x:21.1, y:10.4, side:'back'}, {t:'meet', x:23.2, y:10.4, side:'back'},
+    {t:'meet', x:19.55, y:11.7, side:'left'},
+    {t:'stand', x:23.6, y:14.6}, {t:'stand', x:25.3, y:14.0}
   ];
   lounge.forEach(s => s.agent = null);
   // 閒置者：越久沒活動的越先去交誼區；剛下工的留在座位
@@ -470,11 +525,12 @@ function render() {
   /* 底座 + 地板 */
   base += box(-.35, -.35, -.6, W + .7, D + .7, .6, '#B07A55', {top: '#B07A55'});
   floor += `<polygon points="${pts([P(0,0),P(W,0),P(W,D),P(0,D)])}" fill="#C39066"/>`;
-  floor += `<g transform="${M.floor(0)}">`;
+  floor += `<g filter="url(#clayT)"><g transform="${M.floor(0)}">`;
   for (let i = 0; i < W; i++) for (let j = 0; j < D; j++) {
     const c = mix('#E5BE95', '#D6A87E', rnd(i * 31 + j * 7));
-    floor += `<rect x="${i+.05}" y="${j+.05}" width=".9" height=".9" rx=".13" fill="${c}"/>`;
+    floor += `<rect x="${i+.06}" y="${j+.06}" width=".88" height=".88" rx=".16" fill="${c}"/>`;
   }
+  floor += `</g></g><g transform="${M.floor(0)}">`;
   // 團隊地墊
   for (const g of L.groups) {
     const ds = agents.filter(a => a.desk && a.desk.group === g).map(a => a.desk);
@@ -489,9 +545,9 @@ function render() {
     }
   }
   // 圓地毯
-  floor += `<circle cx="19.5" cy="3.6" r="3.05" fill="#C28A66"/><circle cx="19.5" cy="3.6" r="2.8" fill="#D29C78"/><circle cx="19.5" cy="3.6" r="2.5" fill="none" stroke="#B87A57" stroke-width="2" stroke-dasharray="3 6" vector-effect="non-scaling-stroke"/>`;
+  floor += `</g><g filter="url(#clayS)"><g transform="${M.floor(0)}"><circle cx="22.1" cy="3.6" r="3.05" fill="#C28A66"/><circle cx="22.1" cy="3.6" r="2.8" fill="#D29C78"/><circle cx="22.1" cy="3.6" r="2.5" fill="none" stroke="#B87A57" stroke-width="2" stroke-dasharray="3 6" vector-effect="non-scaling-stroke"/></g></g><g transform="${M.floor(0)}">`;
   // 窗光
-  floor += `<polygon points="16.5,.05 22.2,.05 23.3,4.8 17.6,4.8" fill="url(#winlight)"/>`;
+  floor += `<polygon points="19.1,.05 24.8,.05 25.9,4.8 20.2,4.8" fill="url(#winlight)"/>`;
   floor += `</g>`;
 
   /* 牆 */
@@ -501,21 +557,21 @@ function render() {
   walls += `<g transform="${M.xFace(0)}"><rect x="${-D}" y="-.6" width="${D}" height=".6" fill="#DFBD9C"/><rect x="${-D}" y="-.14" width="${D}" height=".14" fill="#C08163"/></g>`;
   // 大窗（右牆）
   walls += `<g transform="${M.yFace(0)}">
-    <rect x="16.35" y="-2.55" width="5.6" height="1.75" rx=".12" fill="#F7EBDD" stroke="#D9B996" stroke-width="2" vector-effect="non-scaling-stroke"/>
-    <g clip-path="url(#winclip)"><rect x="16.5" y="-2.43" width="5.3" height="1.37" fill="url(#sky)"/>
-      <ellipse cx="18" cy="-1.05" rx="2.2" ry=".42" fill="#A9C98F"/><ellipse cx="20.8" cy="-1.0" rx="2.4" ry=".5" fill="#8DB57A"/>
-      <ellipse cx="17.6" cy="-2.1" rx=".45" ry=".13" fill="#fff" opacity=".9"/><ellipse cx="17.95" cy="-2.15" rx=".3" ry=".11" fill="#fff" opacity=".9"/>
-      <ellipse cx="20.6" cy="-1.9" rx=".5" ry=".13" fill="#fff" opacity=".85"/></g>
-    <rect x="19.1" y="-2.45" width=".09" height="1.4" fill="#F7EBDD"/><rect x="16.5" y="-1.8" width="5.3" height=".07" fill="#F7EBDD"/>
-    <rect x="16.2" y="-.98" width="5.9" height=".12" rx=".04" fill="#D9B996"/>
+    <rect x="18.95" y="-2.55" width="5.6" height="1.75" rx=".12" fill="#F7EBDD" stroke="#D9B996" stroke-width="2" vector-effect="non-scaling-stroke"/>
+    <g clip-path="url(#winclip)"><rect x="19.1" y="-2.43" width="5.3" height="1.37" fill="url(#sky)"/>
+      <ellipse cx="20.6" cy="-1.05" rx="4.8" ry=".42" fill="#A9C98F"/><ellipse cx="23.4" cy="-1.0" rx="5.0" ry=".5" fill="#8DB57A"/>
+      <ellipse cx="20.2" cy="-2.1" rx=".45" ry=".13" fill="#fff" opacity=".9"/><ellipse cx="20.55" cy="-2.15" rx=".3" ry=".11" fill="#fff" opacity=".9"/>
+      <ellipse cx="23.2" cy="-1.9" rx=".5" ry=".13" fill="#fff" opacity=".85"/></g>
+    <rect x="21.7" y="-2.45" width=".09" height="1.4" fill="#F7EBDD"/><rect x="19.1" y="-1.8" width="5.3" height=".07" fill="#F7EBDD"/>
+    <rect x="18.8" y="-.98" width="5.9" height=".12" rx=".04" fill="#D9B996"/>
     <!-- 招牌 -->
     <rect x="4.4" y="-2.62" width="5.2" height=".58" rx=".14" fill="#B86B54"/><rect x="4.48" y="-2.56" width="5.04" height=".46" rx=".11" fill="none" stroke="#F3DCC2" stroke-width="1.2" stroke-dasharray="3 3" vector-effect="non-scaling-stroke"/>
     <text x="7" y="-2.21" font-size=".34" font-weight="900" fill="#FFF3E2" text-anchor="middle" font-family="Noto Sans TC,sans-serif">ODIN 數位辦公室</text>
     <!-- 時鐘 -->
-    <circle cx="14.6" cy="-2.15" r=".36" fill="#FFF8EE" stroke="#B86B54" stroke-width="3" vector-effect="non-scaling-stroke"/>
-    <path id="clockH" d="M14.6,-2.15 L14.6,-2.38" stroke="#4A3B32" stroke-width="2" stroke-linecap="round" vector-effect="non-scaling-stroke"/>
+    <circle cx="16.9" cy="-2.15" r=".36" fill="#FFF8EE" stroke="#B86B54" stroke-width="3" vector-effect="non-scaling-stroke"/>
+    <path id="clockH" d="M16.9,-2.15 L16.9,-2.38" stroke="#4A3B32" stroke-width="2" stroke-linecap="round" vector-effect="non-scaling-stroke"/>
     <!-- 小畫框 -->
-    <rect x="11.15" y="-2.55" width=".75" height=".55" rx=".05" fill="#FFF8EE" stroke="#C98A6B" stroke-width="2" vector-effect="non-scaling-stroke"/><path d="M11.25,-2.08 L11.5,-2.35 L11.65,-2.2 L11.8,-2.42" stroke="#7DB46C" stroke-width="2" fill="none" vector-effect="non-scaling-stroke"/>
+    <rect x="13.55" y="-2.55" width=".75" height=".55" rx=".05" fill="#FFF8EE" stroke="#C98A6B" stroke-width="2" vector-effect="non-scaling-stroke"/><path d="M13.65,-2.08 L13.9,-2.35 L14.05,-2.2 L14.2,-2.42" stroke="#7DB46C" stroke-width="2" fill="none" vector-effect="non-scaling-stroke"/>
   </g>`;
   // 左牆：白板 + 畫框
   walls += `<g transform="${M.xFace(0)}">
@@ -530,28 +586,28 @@ function render() {
   /* 靠牆家具（深度排序前，放在最後面） */
   const add = (key, svg) => ents.push({key, svg});
   add(.4, shelfY(1.0, 2.5, 2.2, 1));
-  add(.5, shelfY(9.9, 2.5, 2.2, 2));
+  add(.5, shelfY(10.6, 2.5, 2.2, 2));
   add(.6, shelfX(4.7, 2.5, 2.2, 3));
   add(.7, shelfX(9.9, 2.5, 1.5, 4));
-  add(15.4, plant(15.4, .8, 1.25, '#C77B5B', 5));
-  add(24.2, plant(23.3, .9, 1.1, '#D9A06B', 6));
+  add(18.8, plant(18.0, .8, 1.25, '#C77B5B', 5));
+  add(26.8, plant(25.9, .9, 1.1, '#D9A06B', 6));
   // 落地燈
   add(25, (() => {
-    const lx = 23.3, ly = 4.0; const [bx, by] = P(lx, ly, 0), [, ty] = P(lx, ly, 1.95);
+    const lx = 25.9, ly = 4.0; const [bx, by] = P(lx, ly, 0), [, ty] = P(lx, ly, 1.95);
     return shadowAt(lx, ly, 18, 9) + cyl(lx, ly, 0, .2, .05, '#6B5A4E') +
       `<path d="M${f(bx)},${f(by-2)} L${f(bx)},${f(ty+8)}" stroke="#6B5A4E" stroke-width="3"/>` +
       `<path d="M${f(bx-11)},${f(ty)} L${f(bx+11)},${f(ty)} L${f(bx+17)},${f(ty+18)} L${f(bx-17)},${f(ty+18)}Z" fill="#F7DDB0" stroke="#E8C48C" stroke-width="2" stroke-linejoin="round"/>`;
   })());
-  add(30.6, plant(23.3, 7.3, 1.0, '#B9D2C4', 7));
-  add(14.2, plant(.85, 13.2, 1.15, '#C77B5B', 8));
-  add(28.6, plant(15.4, 13.2, 1.0, '#E6C38F', 9));
+  add(33.9, plant(25.9, 8.0, 1.0, '#B9D2C4', 7));
+  add(16.1, plant(.85, 15.2, 1.15, '#C77B5B', 8));
+  add(32.6, plant(17.6, 15.0, 1.0, '#E6C38F', 9));
   // 前方矮書櫃
-  add(5.7 + 1.3 + 12.4 + .3, shelfY(5.7, 2.6, 1.3, 5, 12.4, .6) + succulent(6.1, 12.7, 1.3) + mug(7.9, 12.75, 1.3, '#E59AAA'));
+  add(6.3 + 1.3 + 14.4 + .3, shelfY(6.3, 2.6, 1.3, 5, 14.4, .6) + succulent(6.7, 14.7, 1.3) + mug(8.5, 14.75, 1.3, '#E59AAA'));
   // 咖啡桌
-  add(19.5 + 3.6, shadowAt(19.6, 3.7, 38, 19) + cyl(19.5, 3.6, 0, .62, .38, '#B98A62') + mug(19.35, 3.45, .38) + mug(19.7, 3.75, .38, '#F7E3C8'));
+  add(22.1 + 3.6, shadowAt(22.2, 3.7, 38, 19) + cyl(22.1, 3.6, 0, .62, .38, '#B98A62') + mug(21.95, 3.45, .38) + mug(22.3, 3.75, .38, '#F7E3C8'));
   // 會議桌
-  add(19.5 + 10.3, (() => {
-    const x = 17.55, y = 9.6, w = 4.0, d = 1.4, t = .62;
+  add(22.15 + 11.7, (() => {
+    const x = 20.15, y = 11.0, w = 4.0, d = 1.4, t = .62;
     let s = boxShadow(x, y, w, d);
     for (const [lx, ly] of [[x+.12,y+.12],[x+w-.27,y+.12],[x+.12,y+d-.27],[x+w-.27,y+d-.27]]) s += box(lx, ly, 0, .15, .15, t, '#9C7050', {sw: 1.5});
     s += box(x, y, t, w, d, .12, '#C49568', {top: '#D6A97A'});
@@ -562,8 +618,8 @@ function render() {
     return s;
   })());
   // 飲水機
-  add(23.55 + 10.6, (() => {
-    const x = 23.25, y = 10.3;
+  add(26.15 + 12.0, (() => {
+    const x = 25.85, y = 11.7;
     let s = boxShadow(x, y, .6, .6) + box(x, y, 0, .6, .6, 1.05, '#ECE6DE');
     const [bx, by] = P(x + .3, y + .3, 1.05);
     s += `<rect x="${f(bx-13)}" y="${f(by-34)}" width="26" height="34" rx="10" fill="url(#water)"/><ellipse cx="${f(bx)}" cy="${f(by-32)}" rx="11" ry="4" fill="#B9DDF6"/><rect x="${f(bx-6)}" y="${f(by-24)}" width="4" height="14" rx="2" fill="#fff" opacity=".5"/>`;
@@ -575,8 +631,8 @@ function render() {
   /* 書桌與座位 */
   for (const a of L.desks) {
     const dk = a.desk, gc = GROUPS[dk.group] || OTHER;
-    const cx = dk.x + 1.3, cy = dk.y - .62;
     const atDesk = a.where === 'desk';
+    const cx = dk.x + 1.3, cy = dk.y - (atDesk ? .62 : .28);
     let chair = officeChair(cx, cy, gc.chair);
     if (atDesk) {
       const [ax, ay] = P(cx, cy, .45);
@@ -613,8 +669,8 @@ function render() {
   front += box(0, D, 0, W + .35, .35, .42, '#E3C3A2', {top: '#B86B54', right: '#C98A6B'});
 
   /* 燈光 */
-  const [lpx, lpy] = P(23.3, 4.0, 1.75);
-  const [wx, wy] = P(19.2, 0, 1.8);
+  const [lpx, lpy] = P(25.9, 4.0, 1.75);
+  const [wx, wy] = P(21.8, 0, 1.8);
   light += `<ellipse cx="${f(wx)}" cy="${f(wy+90)}" rx="330" ry="220" fill="url(#warm)" style="mix-blend-mode:soft-light" pointer-events="none"/>`;
   light += `<ellipse cx="${f(lpx)}" cy="${f(lpy+10)}" rx="120" ry="80" fill="url(#lamp)" style="mix-blend-mode:screen" pointer-events="none"/>`;
   light += `<rect x="0" y="0" width="${f(VW)}" height="${f(VH)}" fill="url(#vig)" pointer-events="none"/>`;
@@ -642,7 +698,11 @@ function render() {
     <radialGradient id="warm"><stop offset="0" stop-color="#FFE2B0" stop-opacity=".9"/><stop offset="1" stop-color="#FFE2B0" stop-opacity="0"/></radialGradient>
     <radialGradient id="lamp"><stop offset="0" stop-color="#FFD58F" stop-opacity=".75"/><stop offset="1" stop-color="#FFD58F" stop-opacity="0"/></radialGradient>
     <radialGradient id="vig" cx="50%" cy="48%" r="70%"><stop offset=".6" stop-color="#5A3218" stop-opacity="0"/><stop offset="1" stop-color="#5A3218" stop-opacity=".14"/></radialGradient>
-    <clipPath id="winclip" clipPathUnits="userSpaceOnUse"><rect x="16.5" y="-2.43" width="5.3" height="1.37"/></clipPath>
+    ${clayFilter('clay', 2.2, 3, 1.6, .045, .07)}
+    ${clayFilter('clayC', 3.2, 4.5, 1.6, .05, .12)}
+    ${clayFilter('clayS', 1.3, 2.2, 1, .07, .06)}
+    ${clayFilter('clayT', 2.4, 1.9, 1.8, .04, .07)}
+    <clipPath id="winclip" clipPathUnits="userSpaceOnUse"><rect x="19.1" y="-2.43" width="5.3" height="1.37"/></clipPath>
     ${[...defsExtra.values()].join('')}
   </defs>`;
 
@@ -653,6 +713,7 @@ function render() {
   tickClock();
   drawSel();
   shuffleBubbles(true);
+  bakeAgents();
 }
 
 /* ================= 聊天泡泡 ================= */
@@ -788,7 +849,7 @@ async function load() {
 function tickClock() {
   const el = document.getElementById('clockH'); if (!el) return;
   const d = new Date(), hA = ((d.getHours() % 12) + d.getMinutes() / 60) / 12 * Math.PI * 2, mA = d.getMinutes() / 60 * Math.PI * 2;
-  const cx = 14.6, cy = -2.15;
+  const cx = 16.9, cy = -2.15;
   el.setAttribute('d', `M${cx},${cy} L${f2(cx + Math.sin(hA) * .17)},${f2(cy - Math.cos(hA) * .17)} M${cx},${cy} L${f2(cx + Math.sin(mA) * .27)},${f2(cy - Math.cos(mA) * .27)}`);
 }
 const f2 = n => Math.round(n * 1000) / 1000;
