@@ -1,0 +1,296 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ODIN 綠色辦公室</title>
+<style>
+  :root {
+    --bg: #e8f5e9;
+    --panel: #ffffff;
+    --border: #c8e6c9;
+    --text: #2e4a32;
+    --muted: #6b8f71;
+    --idle: #81c784;
+    --working: #ffb74d;
+    --blocked: #e57373;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: "Noto Sans TC", sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+  }
+  header {
+    padding: 16px 20px;
+    background: #ffffff;
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 10px;
+  }
+  h1 { margin: 0; font-size: 1.4rem; color: #388e3c; }
+  .controls { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+  button, select {
+    background: #c8e6c9;
+    color: var(--text);
+    border: none;
+    padding: 6px 12px;
+    border-radius: 16px;
+    cursor: pointer;
+    font-size: 0.85rem;
+  }
+  button:hover { background: #a5d6a7; }
+  .status-bar { display: flex; gap: 12px; font-size: 0.85rem; }
+  .dot { width: 10px; height: 10px; border-radius: 50%; display: inline-block; margin-right: 4px; }
+  .dot.idle { background: var(--idle); }
+  .dot.working { background: var(--working); }
+  .dot.blocked { background: var(--blocked); }
+  main {
+    padding: 20px;
+    display: grid;
+    gap: 16px;
+    grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+  }
+  .dept {
+    background: white;
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    overflow: hidden;
+  }
+  .dept-header {
+    padding: 12px 14px;
+    background: #f1f8e9;
+    font-weight: 600;
+    display: flex;
+    justify-content: space-between;
+  }
+  .agents { padding: 10px; display: flex; flex-direction: column; gap: 10px; }
+  .agent {
+    display: flex;
+    align-items: flex-start;
+    gap: 12px;
+    padding: 12px;
+    border-radius: 12px;
+    background: #f9fbf9;
+    position: relative;
+  }
+  .avatar-wrap {
+    position: relative;
+    width: 60px;
+    height: 76px;
+    flex-shrink: 0;
+  }
+  .avatar {
+    width: 52px;
+    height: 52px;
+    border-radius: 50%;
+    background: #c8e6c9;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 1.7rem;
+    border: 2px solid white;
+    position: relative;
+    z-index: 2;
+  }
+  .body {
+    position: absolute;
+    bottom: 2px;
+    left: 50%;
+    transform: translateX(-50%);
+    width: 26px;
+    height: 20px;
+    background: #81c784;
+    border-radius: 0 0 13px 13px;
+  }
+  .arm {
+    position: absolute;
+    width: 7px;
+    height: 16px;
+    background: #a5d6a7;
+    border-radius: 3px;
+    top: 26px;
+  }
+  .arm.left { left: 4px; transform: rotate(15deg); }
+  .arm.right { right: 4px; transform: rotate(-15deg); }
+  .leg {
+    position: absolute;
+    width: 5px;
+    height: 14px;
+    background: #66bb6a;
+    border-radius: 2px;
+    bottom: 0;
+  }
+  .leg.left { left: 16px; }
+  .leg.right { right: 16px; }
+  .agent-info { flex: 1; }
+  .agent-name { font-weight: 600; }
+  .agent-role { font-size: 0.78rem; color: var(--muted); }
+  .badge {
+    font-size: 0.72rem; padding: 2px 8px; border-radius: 10px; margin-top: 4px; display: inline-block;
+  }
+  .badge.idle { background: #e8f5e9; color: #2e7d32; }
+  .badge.working { background: #fff3e0; color: #ef6c00; }
+  .badge.blocked { background: #ffebee; color: #c62828; }
+  .bubble {
+    position: absolute;
+    top: 6px;
+    right: 10px;
+    background: white;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 5px 8px;
+    font-size: 0.72rem;
+    color: #388e3c;
+    max-width: 120px;
+    display: none;
+  }
+  .agent.idle .bubble { display: block; }
+  .modal {
+    display: none; position: fixed; inset: 0;
+    background: rgba(0,0,0,0.3); align-items: center; justify-content: center; z-index: 100;
+  }
+  .modal.active { display: flex; }
+  .modal-content {
+    background: white; border-radius: 14px; padding: 20px; max-width: 380px; width: 90%; text-align: center;
+  }
+  .close { float: right; cursor: pointer; color: var(--muted); font-size: 1.4rem; }
+  footer { text-align: center; padding: 16px; color: var(--muted); font-size: 0.8rem; }
+</style>
+</head>
+<body>
+<header>
+  <div>
+    <h1>🌿 ODIN 綠色辦公室</h1>
+    <div style="color:var(--muted);font-size:0.85rem" id="updated">已載入</div>
+  </div>
+  <div class="controls">
+    <button onclick="render(fallbackData)">重新整理</button>
+  </div>
+  <div class="status-bar" id="summary">
+    <span><span class="dot idle"></span>閒置 17</span>
+    <span><span class="dot working"></span>工作中 0</span>
+    <span><span class="dot blocked"></span>阻塞 0</span>
+  </div>
+</header>
+
+<main id="main"></main>
+
+<footer>點擊 Bot 看詳情 · 閒置的會聊天 · 底色已換成綠色</footer>
+
+<div class="modal" id="modal" onclick="this.classList.remove('active')">
+  <div class="modal-content" onclick="event.stopPropagation()">
+    <span class="close" onclick="document.getElementById('modal').classList.remove('active')">&times;</span>
+    <div id="modal-emoji" style="font-size:2.4rem;margin-bottom:8px;"></div>
+    <h3 id="modal-title"></h3>
+    <p id="modal-role" style="color:var(--muted)"></p>
+    <p id="modal-desc"></p>
+  </div>
+</div>
+
+<script>
+const emojis = {
+  "ODIN-MASTER": "👑", "FPAI-CIO": "📈", "FPAI-FA": "💰", "FPAI-TA": "📊",
+  "FPAI-NEWS": "📰", "FPAI-SENT": "💬", "FPAI-MACRO": "🌍", "FPAI-FLOW": "💸",
+  "FPAI-CRO": "🛡️", "MGC-MASTER": "🏢", "MGC-ENG": "⚙️", "MGC-RCA": "🔍",
+  "INT-MASTER": "🌟", "INT-AI": "🤖", "ODIN TRAVEL": "✈️", "ODIN-AUDIT": "📋",
+  "ODIN-OFFICE": "🎨"
+};
+
+const idleChats = [
+  "綠色好舒服～", "要不要一起休息？", "安靜發呆中",
+  "有人在忙嗎？", "這裡好清新", "沒事聊天吧",
+  "慢慢來就好", "綠色系真療癒"
+];
+
+const fallbackData = {
+  updatedAt: new Date().toISOString(),
+  summary: { total: 17, idle: 17, working: 0, blocked: 0 },
+  agents: [
+    {"name":"ODIN-MASTER","department":"總管","role":"全域總管","status":"idle"},
+    {"name":"FPAI-CIO","department":"FPAI","role":"投資長","status":"idle"},
+    {"name":"FPAI-FA","department":"FPAI","role":"基本面","status":"idle"},
+    {"name":"FPAI-TA","department":"FPAI","role":"技術面","status":"idle"},
+    {"name":"FPAI-NEWS","department":"FPAI","role":"消息面","status":"idle"},
+    {"name":"FPAI-SENT","department":"FPAI","role":"情緒","status":"idle"},
+    {"name":"FPAI-MACRO","department":"FPAI","role":"總經","status":"idle"},
+    {"name":"FPAI-FLOW","department":"FPAI","role":"籌碼","status":"idle"},
+    {"name":"FPAI-CRO","department":"FPAI","role":"風險","status":"idle"},
+    {"name":"MGC-MASTER","department":"MGC","role":"部門入口","status":"idle"},
+    {"name":"MGC-ENG","department":"MGC","role":"工程","status":"idle"},
+    {"name":"MGC-RCA","department":"MGC","role":"根因","status":"idle"},
+    {"name":"INT-MASTER","department":"INTERESTS","role":"部門入口","status":"idle"},
+    {"name":"INT-AI","department":"INTERESTS","role":"AI 研究","status":"idle"},
+    {"name":"ODIN TRAVEL","department":"INTERESTS","role":"旅遊","status":"idle"},
+    {"name":"ODIN-AUDIT","department":"稽核","role":"稽核","status":"idle"},
+    {"name":"ODIN-OFFICE","department":"辦公室","role":"美化管理","status":"idle"}
+  ]
+};
+
+function getRandomChat() {
+  return idleChats[Math.floor(Math.random() * idleChats.length)];
+}
+
+function render(data) {
+  const main = document.getElementById('main');
+  main.innerHTML = '';
+
+  const depts = {};
+  data.agents.forEach(a => {
+    if (!depts[a.department]) depts[a.department] = [];
+    depts[a.department].push(a);
+  });
+
+  Object.entries(depts).forEach(([dept, agents]) => {
+    const section = document.createElement('section');
+    section.className = 'dept';
+    section.innerHTML = `
+      <div class="dept-header">${dept} <span>${agents.length}</span></div>
+      <div class="agents">
+        ${agents.map(a => {
+          const emoji = emojis[a.name] || "😊";
+          const chat = a.status === 'idle' ? getRandomChat() : '工作中';
+          return `
+          <div class="agent ${a.status}" onclick="showDetail('${a.name.replace(/'/g,"\\'")}', '${a.role}', '目前閒置中', '${emoji}')">
+            <div class="avatar-wrap">
+              <div class="avatar">${emoji}</div>
+              <div class="body"></div>
+              <div class="arm left"></div>
+              <div class="arm right"></div>
+              <div class="leg left"></div>
+              <div class="leg right"></div>
+            </div>
+            <div class="agent-info">
+              <div class="agent-name">${a.name}</div>
+              <div class="agent-role">${a.role}</div>
+              <span class="badge ${a.status}">閒置</span>
+            </div>
+            <div class="bubble">${chat}</div>
+          </div>`;
+        }).join('')}
+      </div>
+    `;
+    main.appendChild(section);
+  });
+
+  document.getElementById('updated').textContent = '已顯示全部 Bot（綠色版本）';
+}
+
+function showDetail(name, role, desc, emoji) {
+  document.getElementById('modal-emoji').textContent = emoji;
+  document.getElementById('modal-title').textContent = name;
+  document.getElementById('modal-role').textContent = role;
+  document.getElementById('modal-desc').textContent = desc;
+  document.getElementById('modal').classList.add('active');
+}
+
+// 立即顯示
+render(fallbackData);
+</script>
+</body>
+</html>

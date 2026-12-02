@@ -1,0 +1,28 @@
+{
+  "updatedAt": "2026-12-02T10:27:00+08:00",
+  "summary": {
+    "total": 17,
+    "idle": 17,
+    "working": 0,
+    "blocked": 0
+  },
+  "agents": [
+    {"name": "ODIN-MASTER", "department": "總管", "role": "全域總管", "status": "idle", "currentTask": null},
+    {"name": "FPAI-CIO", "department": "FPAI", "role": "投資長", "status": "idle", "currentTask": null},
+    {"name": "FPAI-FA", "department": "FPAI", "role": "基本面分析師", "status": "idle", "currentTask": null},
+    {"name": "FPAI-TA", "department": "FPAI", "role": "技術面分析師", "status": "idle", "currentTask": null},
+    {"name": "FPAI-NEWS", "department": "FPAI", "role": "消息分析師", "status": "idle", "currentTask": null},
+    {"name": "FPAI-SENT", "department": "FPAI", "role": "社群情緒分析師", "status": "idle", "currentTask": null},
+    {"name": "FPAI-MACRO", "department": "FPAI", "role": "總經產業分析師", "status": "idle", "currentTask": null},
+    {"name": "FPAI-FLOW", "department": "FPAI", "role": "籌碼面分析師", "status": "idle", "currentTask": null},
+    {"name": "FPAI-CRO", "department": "FPAI", "role": "風險官", "status": "idle", "currentTask": null},
+    {"name": "MGC-MASTER", "department": "MGC", "role": "部門入口", "status": "idle", "currentTask": null},
+    {"name": "MGC-ENG", "department": "MGC", "role": "工程技術", "status": "idle", "currentTask": null},
+    {"name": "MGC-RCA", "department": "MGC", "role": "根因分析", "status": "idle", "currentTask": null},
+    {"name": "INT-MASTER", "department": "INTERESTS", "role": "部門入口", "status": "idle", "currentTask": null},
+    {"name": "INT-AI", "department": "INTERESTS", "role": "AI 研究", "status": "idle", "currentTask": null},
+    {"name": "ODIN TRAVEL", "department": "INTERESTS", "role": "旅遊總監", "status": "idle", "currentTask": null},
+    {"name": "ODIN-AUDIT", "department": "稽核", "role": "獨立稽核", "status": "idle", "currentTask": null},
+    {"name": "ODIN-OFFICE", "department": "辦公室", "role": "美化管理", "status": "idle", "currentTask": null}
+  ]
+}
