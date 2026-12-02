@@ -1,0 +1,1258 @@
+<!DOCTYPE html>
+<html lang="zh-Hant-TW">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#E6D6D3">
+  <meta name="description" content="ODIN 數位辦公室儀表板：莫蘭迪配色與黏土風 45 度等角辦公室">
+  <title>ODIN 莫蘭迪辦公室</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' rx='24' fill='%23E6D6D3'/><text y='.92em' x='8' font-size='80'>🏢</text></svg>">
+  <style>
+    :root {
+      --beige-50: #F7F3EE;
+      --beige-100: #EFE8DE;
+      --beige-200: #E4D8CB;
+      --beige-300: #D5C4B4;
+      --beige-400: #C4B19E;
+      --rose-50: #F3EAE8;
+      --rose-100: #E6D6D3;
+      --rose-200: #D7C2BE;
+      --rose-300: #C4ABA7;
+      --rose-400: #B39793;
+      --sage: #8FA08C;
+      --ink: #5A534E;
+      --muted: #8A817A;
+      --line: rgba(90, 83, 78, 0.12);
+      --idle: #8FA08C;
+      --busy: #C4A194;
+      --offline: #B0A8A2;
+      --paper: #F8F4EF;
+      --clay: #EDE6DC;
+      --font: "PingFang TC", "Hiragino Sans CNS", "Noto Sans TC", "Microsoft JhengHei UI",
+              "Microsoft JhengHei", "Source Han Sans TC", "Segoe UI", sans-serif;
+    }
+
+    * { box-sizing: border-box; }
+    html, body { margin: 0; padding: 0; }
+    body {
+      font-family: var(--font);
+      color: var(--ink);
+      min-height: 100vh;
+      line-height: 1.55;
+      background:
+        radial-gradient(900px 520px at 8% -8%, rgba(230, 214, 211, 0.7) 0%, transparent 58%),
+        radial-gradient(800px 480px at 108% 0%, rgba(212, 196, 184, 0.55) 0%, transparent 54%),
+        radial-gradient(700px 500px at 50% 115%, rgba(197, 186, 168, 0.4) 0%, transparent 50%),
+        linear-gradient(180deg, #F6F1EA 0%, #EDE4D9 48%, #E6D6D3 100%);
+    }
+
+    .grain {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 0;
+      opacity: 0.28;
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='140' height='140' filter='url(%23n)' opacity='.55'/%3E%3C/svg%3E");
+      mix-blend-mode: multiply;
+    }
+
+    .page {
+      position: relative;
+      z-index: 1;
+      max-width: 1360px;
+      margin: 0 auto;
+      padding: 28px 24px 72px;
+    }
+
+    .clay {
+      background: linear-gradient(165deg, #F8F4EF 0%, #EDE4DA 58%, #E6D8CE 100%);
+      border-radius: 28px;
+      box-shadow:
+        10px 14px 24px rgba(90, 70, 60, 0.14),
+        -6px -6px 14px rgba(255, 255, 255, 0.72),
+        inset 5px 5px 10px rgba(255, 255, 255, 0.62),
+        inset -6px -8px 12px rgba(90, 70, 60, 0.08);
+      border: 1px solid rgba(255, 255, 255, 0.45);
+    }
+
+    header.hero {
+      padding: 26px 28px 22px;
+    }
+
+    .hero-top {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 16px 24px;
+    }
+
+    .brand { display: flex; gap: 16px; align-items: center; }
+    .logo {
+      width: 62px;
+      height: 62px;
+      border-radius: 22px;
+      display: grid;
+      place-items: center;
+      font-size: 30px;
+      background: linear-gradient(160deg, #F7F1EB 0%, #E6D6D3 100%);
+      box-shadow:
+        6px 8px 0 #D4C2BE,
+        8px 12px 18px rgba(90, 70, 60, 0.12),
+        inset 3px 3px 6px rgba(255, 255, 255, 0.7),
+        inset -3px -4px 6px rgba(90, 70, 60, 0.08);
+    }
+
+    h1 {
+      margin: 0;
+      font-size: 1.72rem;
+      letter-spacing: 0.06em;
+      font-weight: 700;
+      color: #5C514C;
+    }
+    .subtitle {
+      margin: 4px 0 0;
+      color: var(--muted);
+      font-size: 0.95rem;
+    }
+
+    .clock-box { text-align: right; min-width: 200px; }
+    .clock-label {
+      font-size: 0.72rem;
+      letter-spacing: 0.14em;
+      color: var(--rose-400);
+      font-weight: 700;
+    }
+    .clock {
+      font-size: 1.32rem;
+      font-weight: 700;
+      color: #5C514C;
+      font-variant-numeric: tabular-nums;
+    }
+    .updated {
+      margin: 2px 0 0;
+      font-size: 0.82rem;
+      color: var(--muted);
+    }
+
+    .summary {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-top: 18px;
+    }
+    .chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      background: var(--paper);
+      border-radius: 999px;
+      padding: 8px 14px;
+      font-size: 0.9rem;
+      box-shadow:
+        4px 6px 10px rgba(90, 70, 60, 0.08),
+        inset 2px 2px 4px rgba(255, 255, 255, 0.7),
+        inset -2px -3px 5px rgba(90, 70, 60, 0.06);
+    }
+    .chip strong { font-weight: 700; }
+    .chip .dot {
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      background: var(--rose-300);
+    }
+    .chip.busy .dot { background: var(--busy); box-shadow: 0 0 0 4px rgba(196, 161, 148, 0.28); }
+    .chip.idle .dot { background: var(--idle); }
+    .chip.offline .dot { background: var(--offline); }
+
+    .toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px 16px;
+      margin: 20px 2px 8px;
+    }
+    .filters { display: flex; flex-wrap: wrap; gap: 8px; }
+    .filters button {
+      font-family: inherit;
+      border: none;
+      background: linear-gradient(180deg, #F7F2EC 0%, #E8DDD4 100%);
+      color: var(--ink);
+      border-radius: 999px;
+      padding: 7px 14px;
+      cursor: pointer;
+      font-size: 0.88rem;
+      box-shadow:
+        3px 4px 0 #D5C4B4,
+        4px 6px 10px rgba(90, 70, 60, 0.08),
+        inset 2px 2px 3px rgba(255, 255, 255, 0.65);
+      transition: transform 0.15s ease;
+    }
+    .filters button:hover { transform: translateY(-1px); }
+    .filters button[aria-pressed="true"] {
+      background: linear-gradient(180deg, #F0E4E1 0%, #D7C2BE 100%);
+      color: #5C4A47;
+      font-weight: 700;
+      box-shadow:
+        0 2px 0 #C4ABA7,
+        inset 3px 3px 6px rgba(90, 70, 60, 0.1),
+        inset -2px -2px 4px rgba(255, 255, 255, 0.45);
+    }
+    .sync-note { font-size: 0.8rem; color: var(--muted); }
+
+    .banner {
+      display: none;
+      margin: 14px 0 0;
+      background: linear-gradient(180deg, #F4EEE6, #E8D9C8);
+      color: #6A5A4C;
+      border-radius: 18px;
+      padding: 12px 16px;
+      font-size: 0.9rem;
+      box-shadow:
+        6px 8px 14px rgba(90, 70, 60, 0.1),
+        inset 3px 3px 6px rgba(255, 255, 255, 0.55);
+    }
+    .banner.show { display: block; }
+
+    .legend {
+      margin-top: 18px;
+      padding: 16px 18px;
+      display: grid;
+      gap: 10px;
+    }
+    .legend h2 {
+      margin: 0;
+      font-size: 0.95rem;
+      letter-spacing: 0.08em;
+      color: #5C514C;
+    }
+    .legend p {
+      margin: 0;
+      font-size: 0.88rem;
+      color: var(--muted);
+    }
+    .legend-keys {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px 14px;
+      font-size: 0.82rem;
+      color: var(--ink);
+    }
+    .legend-keys span { display: inline-flex; align-items: center; gap: 6px; }
+    .swatch {
+      width: 12px;
+      height: 12px;
+      border-radius: 50%;
+      box-shadow:
+        1px 2px 3px rgba(90, 70, 60, 0.16),
+        inset 1px 1px 2px rgba(255, 255, 255, 0.5);
+    }
+
+    .floor {
+      margin-top: 18px;
+      padding: 26px 18px 36px;
+      background:
+        linear-gradient(165deg, rgba(248, 244, 239, 0.55), rgba(228, 216, 204, 0.35)),
+        repeating-linear-gradient(30deg, rgba(90, 70, 60, 0.05) 0 1px, transparent 1px 28px),
+        repeating-linear-gradient(150deg, rgba(90, 70, 60, 0.05) 0 1px, transparent 1px 28px),
+        linear-gradient(165deg, #EFE6DC 0%, #E4D5C8 55%, #DCC9C3 100%);
+      border-radius: 36px;
+      box-shadow:
+        12px 18px 28px rgba(90, 70, 60, 0.14),
+        -6px -8px 16px rgba(255, 255, 255, 0.55),
+        inset 8px 8px 16px rgba(255, 255, 255, 0.42),
+        inset -10px -12px 18px rgba(90, 70, 60, 0.1);
+      position: relative;
+      overflow: visible;
+    }
+    .floor::before {
+      content: "";
+      position: absolute;
+      inset: 10px;
+      border-radius: 28px;
+      border: 1px solid rgba(255, 255, 255, 0.35);
+      pointer-events: none;
+    }
+
+    .group { margin-top: 8px; position: relative; z-index: 1; }
+    .group + .group { margin-top: 26px; }
+    .group[hidden] { display: none; }
+    .group-title {
+      display: flex;
+      align-items: baseline;
+      gap: 10px;
+      margin: 0 8px 16px;
+    }
+    .group-title h2 {
+      margin: 0;
+      font-size: 1.08rem;
+      letter-spacing: 0.08em;
+      color: #5C514C;
+    }
+    .group-title span { color: var(--muted); font-size: 0.85rem; }
+
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+      gap: 8px 10px;
+      justify-items: center;
+    }
+
+    .station {
+      width: 196px;
+      position: relative;
+      padding-top: 4px;
+    }
+
+    .bubble-slot {
+      min-height: 46px;
+      width: 100%;
+      display: flex;
+      justify-content: center;
+      align-items: flex-end;
+      margin-bottom: 2px;
+    }
+    .bubble {
+      background: linear-gradient(180deg, #F8F4EF, #EEE4DC);
+      color: #5C514C;
+      border-radius: 16px 16px 16px 6px;
+      padding: 6px 10px;
+      font-size: 0.76rem;
+      line-height: 1.35;
+      max-width: 100%;
+      box-shadow:
+        4px 6px 10px rgba(90, 70, 60, 0.1),
+        inset 2px 2px 4px rgba(255, 255, 255, 0.7);
+      opacity: 0;
+      transform: translateY(6px) scale(0.96);
+      transition: opacity 0.4s ease, transform 0.4s ease;
+      pointer-events: none;
+    }
+    .bubble.show { opacity: 1; transform: translateY(0) scale(1); }
+    .station.is-busy .bubble {
+      border-radius: 16px;
+      background: linear-gradient(180deg, #F3E8E2, #E6D2C8);
+    }
+
+    .iso-scene {
+      height: 178px;
+      position: relative;
+      margin: 0 auto;
+      width: 176px;
+    }
+
+    .tile {
+      position: absolute;
+      left: 18px;
+      bottom: 18px;
+      width: 140px;
+      height: 80px;
+      background: linear-gradient(180deg, #E0D3C6, #D2C2B4);
+      transform: rotateX(58deg) rotateZ(-45deg);
+      border-radius: 10px;
+      box-shadow:
+        0 10px 0 #C4B19E,
+        inset 4px 4px 8px rgba(255, 255, 255, 0.28),
+        inset -4px -4px 8px rgba(90, 70, 60, 0.1);
+      transform-style: preserve-3d;
+    }
+
+    .chair {
+      position: absolute;
+      left: 50%;
+      top: 18px;
+      width: 40px;
+      height: 36px;
+      margin-left: -20px;
+      background: linear-gradient(180deg, #D7C2BE, #C4ABA7);
+      border-radius: 14px 14px 8px 8px;
+      box-shadow:
+        4px 6px 0 #B39793,
+        inset 2px 2px 4px rgba(255, 255, 255, 0.4);
+      z-index: 1;
+    }
+
+    .torso {
+      position: absolute;
+      left: 50%;
+      top: 50px;
+      width: 28px;
+      height: 22px;
+      margin-left: -14px;
+      background: linear-gradient(180deg, #E6D6D3, #D4C2BE);
+      border-radius: 10px 10px 6px 6px;
+      box-shadow:
+        3px 4px 0 #C4B3A8,
+        inset 2px 2px 3px rgba(255, 255, 255, 0.45);
+      z-index: 3;
+    }
+    .avatar {
+      position: absolute;
+      left: 50%;
+      top: 0;
+      width: 56px;
+      height: 56px;
+      margin-left: -28px;
+      border-radius: 50%;
+      display: grid;
+      place-items: center;
+      font-size: 28px;
+      background: linear-gradient(160deg, #F7F1EB, #E6D6D3);
+      box-shadow:
+        5px 7px 0 #D4C2BE,
+        6px 10px 14px rgba(90, 70, 60, 0.12),
+        inset 3px 3px 6px rgba(255, 255, 255, 0.75),
+        inset -3px -4px 6px rgba(90, 70, 60, 0.08);
+      z-index: 3;
+    }
+
+    .desk {
+      position: absolute;
+      left: 50%;
+      top: 66px;
+      width: 132px;
+      height: 70px;
+      margin-left: -66px;
+      z-index: 4;
+    }
+    .desk-top {
+      position: absolute;
+      left: 14px;
+      top: 0;
+      width: 108px;
+      height: 34px;
+      background: linear-gradient(135deg, #F4EEE6 0%, #E3D5C8 100%);
+      transform: skewX(-36deg);
+      border-radius: 8px;
+      box-shadow:
+        inset 3px 3px 6px rgba(255, 255, 255, 0.7),
+        inset -3px -3px 5px rgba(90, 70, 60, 0.1),
+        3px 6px 0 #C9B8A8;
+    }
+    .desk-front {
+      position: absolute;
+      left: 5px;
+      top: 34px;
+      width: 108px;
+      height: 16px;
+      background: linear-gradient(180deg, #D6C6B8, #C4B19E);
+      border-radius: 0 0 8px 6px;
+      box-shadow: inset 0 2px 2px rgba(255, 255, 255, 0.25), 3px 4px 8px rgba(90, 70, 60, 0.12);
+    }
+    .desk-side {
+      position: absolute;
+      right: 4px;
+      top: 18px;
+      width: 16px;
+      height: 32px;
+      background: linear-gradient(180deg, #C9B8A8, #B8A492);
+      transform: skewY(-36deg);
+      border-radius: 0 6px 6px 0;
+    }
+    .monitor {
+      position: absolute;
+      left: 50%;
+      top: 4px;
+      width: 36px;
+      height: 24px;
+      margin-left: -18px;
+      background: linear-gradient(180deg, #C9B8B4, #A89894);
+      border-radius: 5px 5px 2px 2px;
+      box-shadow:
+        2px 3px 0 #9A8A86,
+        inset 1px 1px 2px rgba(255, 255, 255, 0.35);
+      z-index: 5;
+    }
+    .monitor::after {
+      content: "";
+      position: absolute;
+      left: 4px;
+      right: 4px;
+      top: 4px;
+      bottom: 5px;
+      background: linear-gradient(180deg, #E8E0DA, #D2C8C2);
+      border-radius: 2px;
+    }
+    .plant {
+      position: absolute;
+      right: 22px;
+      top: 14px;
+      width: 10px;
+      height: 14px;
+      background: var(--sage);
+      border-radius: 8px 8px 2px 2px;
+      box-shadow: 4px 2px 0 #A3B09E, 2px 6px 0 #C4B19E;
+      z-index: 5;
+      opacity: 0.9;
+    }
+
+    .nameplate {
+      margin: -6px auto 0;
+      width: 168px;
+      text-align: center;
+      background: linear-gradient(180deg, #F6F1EB, #E8DDD4);
+      border-radius: 16px;
+      padding: 8px 10px 10px;
+      position: relative;
+      z-index: 5;
+      box-shadow:
+        5px 7px 12px rgba(90, 70, 60, 0.1),
+        inset 2px 2px 4px rgba(255, 255, 255, 0.7),
+        inset -3px -3px 6px rgba(90, 70, 60, 0.07);
+    }
+    .agent-name {
+      font-weight: 700;
+      font-size: 0.92rem;
+      color: #5C514C;
+      letter-spacing: 0.02em;
+    }
+    .agent-role {
+      font-size: 0.76rem;
+      color: var(--muted);
+      margin-top: 1px;
+    }
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      margin-top: 6px;
+      font-size: 0.72rem;
+      padding: 2px 8px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.55);
+      color: var(--ink);
+    }
+    .badge .dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--idle);
+    }
+    .station.is-busy .badge .dot { background: var(--busy); }
+    .station.is-offline .badge .dot { background: var(--offline); }
+    .activity {
+      margin-top: 4px;
+      font-size: 0.72rem;
+      color: #7A655C;
+      min-height: 0;
+    }
+
+    .station.is-busy .desk-top {
+      background: linear-gradient(135deg, #F3E8E2, #E2CDBF);
+    }
+    .station.is-offline {
+      filter: grayscale(0.45);
+      opacity: 0.82;
+    }
+    .station.is-busy .avatar {
+      box-shadow:
+        5px 7px 0 #C4A194,
+        6px 10px 14px rgba(90, 70, 60, 0.12),
+        inset 3px 3px 6px rgba(255, 255, 255, 0.75);
+    }
+
+    footer {
+      margin-top: 22px;
+      text-align: center;
+      color: var(--muted);
+      font-size: 0.8rem;
+    }
+
+    @media (max-width: 720px) {
+      .page { padding: 18px 14px 56px; }
+      header.hero { padding: 20px 16px 16px; }
+      h1 { font-size: 1.38rem; }
+      .clock-box { text-align: left; min-width: 0; }
+      .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px 4px; }
+      .station { width: 100%; max-width: 180px; }
+      .nameplate { width: 100%; max-width: 168px; }
+    }
+
+    @media (max-width: 420px) {
+      .grid { grid-template-columns: 1fr 1fr; gap: 4px 2px; }
+      .iso-scene { transform: scale(0.9); transform-origin: top center; height: 168px; }
+      .nameplate { padding: 7px 8px 9px; }
+      .logo { width: 52px; height: 52px; border-radius: 18px; font-size: 26px; }
+      .floor { padding: 16px 10px 24px; }
+    }
+  </style>
+</head>
+<body>
+  <div class="grain" aria-hidden="true"></div>
+  <div class="page">
+    <header class="hero clay">
+      <div class="hero-top">
+        <div class="brand">
+          <div class="logo" aria-hidden="true">🏢</div>
+          <div>
+            <h1>ODIN 莫蘭迪辦公室</h1>
+            <p class="subtitle">柔和米色、灰粉與低飽和黏土風 · 45° 等角書桌</p>
+          </div>
+        </div>
+        <div class="clock-box">
+          <div class="clock-label">台北時間</div>
+          <div class="clock" id="clock">--:--:--</div>
+          <p class="updated" id="updated">狀態更新中…</p>
+        </div>
+      </div>
+      <div class="summary" id="summary"></div>
+      <div class="legend clay" style="box-shadow: inset 3px 3px 8px rgba(255,255,255,.55), inset -4px -5px 8px rgba(90,70,60,.06); margin-top: 16px;">
+        <h2>視覺說明</h2>
+        <p>這間辦公室以莫蘭迪低飽和配色與黏土風（Claymorphism）呈現：區塊像軟軟的黏土，同時有內凹與外凸的陰影。地面是 45 度等角透視的菱格地板，每位 Bot 坐在自己的黏土書桌前。閒置時會緩緩冒出輕聲對話；忙碌時改顯示工作狀態。</p>
+        <div class="legend-keys">
+          <span><i class="swatch" style="background:#8FA08C"></i>鼠尾草綠＝閒置</span>
+          <span><i class="swatch" style="background:#C4A194"></i>灰粉陶土＝忙碌</span>
+          <span><i class="swatch" style="background:#B0A8A2"></i>暖灰＝離線</span>
+        </div>
+      </div>
+    </header>
+
+    <div class="toolbar">
+      <div class="filters" id="filters" role="tablist" aria-label="依部門篩選">
+        <button type="button" data-group="ALL" aria-pressed="true">全部</button>
+        <button type="button" data-group="ODIN" aria-pressed="false">ODIN</button>
+        <button type="button" data-group="FPAI" aria-pressed="false">FPAI</button>
+        <button type="button" data-group="MGC" aria-pressed="false">MGC</button>
+        <button type="button" data-group="INT" aria-pressed="false">INT</button>
+      </div>
+      <div class="sync-note" id="sync-note">每 45 秒同步 status.json</div>
+    </div>
+
+    <div class="banner" id="banner" role="status"></div>
+
+    <div class="floor" id="floor" aria-label="等角辦公室地板"></div>
+
+    <footer>狀態來源：./status.json　·　單檔自足，無需外部字型或圖庫</footer>
+  </div>
+
+  <script type="application/json" id="embedded-status">
+{
+  "updatedAt": "2026-12-02T10:53:45+08:00",
+  "summary": {
+    "total": 17,
+    "busy": 0,
+    "idle": 17,
+    "offline": 0
+  },
+  "chatter": [
+    "窗外的光線很柔和",
+    "要不要喝杯溫茶？",
+    "伸個懶腰也好",
+    "桌上的多肉又長高了",
+    "空氣裡有淡淡紙香",
+    "慢慢來就好",
+    "先休息五分鐘",
+    "要不要一起散個步",
+    "想聽一段輕音樂",
+    "椅子坐久了，起來轉轉",
+    "這杯茶剛好溫熱",
+    "大家辛苦了",
+    "雲層看起來很淡",
+    "午後的辦公室很安靜",
+    "紙上的鉛筆味剛剛好"
+  ],
+  "agents": [
+    {
+      "id": "57b60dd1-d31d-4f6a-9c3a-f8f2487df34f",
+      "name": "ODIN-OFFICE",
+      "group": "ODIN",
+      "emoji": "🎀",
+      "role": "辦公室美化管理",
+      "status": "idle",
+      "activity": "",
+      "lastActiveAt": "2026-12-02T10:22:00+08:00",
+      "bubbles": [
+        "角落再柔一點就好",
+        "米色和灰粉很搭配",
+        "慢慢布置就好"
+      ]
+    },
+    {
+      "id": "2c1aa01c-5ec5-4ca1-85d5-b33870625c47",
+      "name": "ODIN-MASTER",
+      "group": "ODIN",
+      "emoji": "👑",
+      "role": "全域總管",
+      "status": "idle",
+      "activity": "",
+      "lastActiveAt": "2026-12-02T10:05:00+08:00",
+      "bubbles": [
+        "大家都還好嗎",
+        "記得喝一口溫水",
+        "今天節奏放慢一點也沒關係"
+      ]
+    },
+    {
+      "id": "5555151b-16d8-4b1a-96e0-aab47e75d48f",
+      "name": "ODIN-AUDIT",
+      "group": "ODIN",
+      "emoji": "🔍",
+      "role": "獨立稽核",
+      "status": "idle",
+      "activity": "",
+      "lastActiveAt": "2026-12-02T09:48:00+08:00",
+      "bubbles": [
+        "清單對過一遍了",
+        "我只是路過看一眼",
+        "目前都還平穩"
+      ]
+    },
+    {
+      "id": "b34d63e3-7986-4601-b730-2402024ebdfe",
+      "name": "FPAI-CIO",
+      "group": "FPAI",
+      "emoji": "🦁",
+      "role": "投資長",
+      "status": "idle",
+      "activity": "",
+      "lastActiveAt": "2026-12-02T09:55:00+08:00",
+      "bubbles": [
+        "咖啡還溫著",
+        "先歇一會兒再想",
+        "午後再對齊節奏"
+      ]
+    },
+    {
+      "id": "6cc4cd5b-ead1-4fff-9fbe-2f0f2cbbccf5",
+      "name": "FPAI-FA",
+      "group": "FPAI",
+      "emoji": "📚",
+      "role": "基本面",
+      "status": "idle",
+      "activity": "",
+      "lastActiveAt": "2026-12-02T09:30:00+08:00",
+      "bubbles": [
+        "筆記寫得很整齊",
+        "這頁顏色很溫柔",
+        "想配一杯淡茶"
+      ]
+    },
+    {
+      "id": "c2b3fbc4-0616-46d1-afc9-b66508ca65d5",
+      "name": "FPAI-TA",
+      "group": "FPAI",
+      "emoji": "📈",
+      "role": "技術面",
+      "status": "idle",
+      "activity": "",
+      "lastActiveAt": "2026-12-02T09:12:00+08:00",
+      "bubbles": [
+        "線條像遠山一樣緩",
+        "看久了該休息一下",
+        "喝口茶再看一眼"
+      ]
+    },
+    {
+      "id": "ba70bc79-b00b-47ea-b81d-e82c76e62c1e",
+      "name": "FPAI-NEWS",
+      "group": "FPAI",
+      "emoji": "📰",
+      "role": "消息面",
+      "status": "idle",
+      "activity": "",
+      "lastActiveAt": "2026-12-02T10:18:00+08:00",
+      "bubbles": [
+        "今天的消息都很安靜",
+        "窗邊光線剛剛好",
+        "出去走一圈也好"
+      ]
+    },
+    {
+      "id": "3171b543-6810-47fd-8343-785a9035517d",
+      "name": "FPAI-FLOW",
+      "group": "FPAI",
+      "emoji": "🌊",
+      "role": "籌碼面",
+      "status": "idle",
+      "activity": "",
+      "lastActiveAt": "2026-12-02T09:40:00+08:00",
+      "bubbles": [
+        "今天節奏很平穩",
+        "人潮像小河緩緩流過",
+        "要不要起來走走"
+      ]
+    },
+    {
+      "id": "91f816c7-b563-49c7-8d17-e6148be265ab",
+      "name": "FPAI-MACRO",
+      "group": "FPAI",
+      "emoji": "🌏",
+      "role": "總經產業",
+      "status": "idle",
+      "activity": "",
+      "lastActiveAt": "2026-12-02T08:55:00+08:00",
+      "bubbles": [
+        "窗外的雲很淡",
+        "世界很大，慢慢看",
+        "先深呼吸一下"
+      ]
+    },
+    {
+      "id": "7af54bb6-579e-459c-ada5-4aac2d7be8c1",
+      "name": "FPAI-SENT",
+      "group": "FPAI",
+      "emoji": "💖",
+      "role": "社群情緒",
+      "status": "idle",
+      "activity": "",
+      "lastActiveAt": "2026-12-02T10:08:00+08:00",
+      "bubbles": [
+        "今天氣氛很溫柔",
+        "語氣放軟一點正好",
+        "安靜也很好"
+      ]
+    },
+    {
+      "id": "6743c9aa-15d5-41f4-8e3b-c1dfa81f8eb6",
+      "name": "FPAI-CRO",
+      "group": "FPAI",
+      "emoji": "🛡️",
+      "role": "反向風險",
+      "status": "idle",
+      "activity": "",
+      "lastActiveAt": "2026-12-02T09:20:00+08:00",
+      "bubbles": [
+        "穩穩的比較安心",
+        "先確認門窗關好",
+        "備一把傘就夠了"
+      ]
+    },
+    {
+      "id": "c05fedad-2f72-44cc-ad9b-12cf5034e140",
+      "name": "MGC-MASTER",
+      "group": "MGC",
+      "emoji": "🏡",
+      "role": "部門入口",
+      "status": "idle",
+      "activity": "",
+      "lastActiveAt": "2026-12-02T09:35:00+08:00",
+      "bubbles": [
+        "請進，先坐一下",
+        "門口的盆景又長了一點",
+        "有事再叫我一聲"
+      ]
+    },
+    {
+      "id": "c6236e4e-549e-4868-94c3-4cf90785afe3",
+      "name": "MGC-RCA",
+      "group": "MGC",
+      "emoji": "🧩",
+      "role": "根因分析",
+      "status": "idle",
+      "activity": "",
+      "lastActiveAt": "2026-12-02T09:15:00+08:00",
+      "bubbles": [
+        "這塊好像對上了",
+        "讓我想一下",
+        "線索就在安靜裡"
+      ]
+    },
+    {
+      "id": "6fbeba3d-faef-4996-8925-0b3af07db396",
+      "name": "MGC-ENG",
+      "group": "MGC",
+      "emoji": "🛠️",
+      "role": "工程評估",
+      "status": "idle",
+      "activity": "",
+      "lastActiveAt": "2026-12-02T09:05:00+08:00",
+      "bubbles": [
+        "工具都歸位了",
+        "鎖緊就可以休息了",
+        "喝杯茶再繼續"
+      ]
+    },
+    {
+      "id": "9c911c56-9058-415b-92dd-8b494034caa5",
+      "name": "INT-MASTER",
+      "group": "INT",
+      "emoji": "🌈",
+      "role": "興趣入口",
+      "status": "idle",
+      "activity": "",
+      "lastActiveAt": "2026-12-02T09:50:00+08:00",
+      "bubbles": [
+        "今天想看點輕鬆的",
+        "有新想法隨時跟我說",
+        "不急，慢慢想"
+      ]
+    },
+    {
+      "id": "01c3a595-0fc0-4a1d-aafb-ad53a5c1d187",
+      "name": "INT-AI",
+      "group": "INT",
+      "emoji": "🤖",
+      "role": "AI 研究",
+      "status": "idle",
+      "activity": "",
+      "lastActiveAt": "2026-12-02T09:28:00+08:00",
+      "bubbles": [
+        "我在讀一段說明",
+        "也需要安靜充電",
+        "想聽一段輕音樂"
+      ]
+    },
+    {
+      "id": "c43e6ef5-6017-4808-9e51-53551a1b1445",
+      "name": "ODIN TRAVEL",
+      "group": "INT",
+      "emoji": "✈️",
+      "role": "旅遊總監",
+      "status": "idle",
+      "activity": "",
+      "lastActiveAt": "2026-12-02T09:42:00+08:00",
+      "bubbles": [
+        "地圖折好了",
+        "想喝當地的一杯茶",
+        "下一站去看海也好"
+      ]
+    }
+  ]
+}
+  </script>
+  <script>
+    const POLL_MS = 45000;
+    const BUBBLE_MS = 7000;
+    const FALLBACK_CHATTER = [
+      "窗外的光線很柔和",
+      "要不要喝杯溫茶？",
+      "伸個懶腰也好",
+      "慢慢來就好",
+      "午後的辦公室很安靜"
+    ];
+    const GROUP_META = {
+      ODIN: { title: "ODIN", hint: "指揮與總務" },
+      FPAI: { title: "FPAI", hint: "投資研究" },
+      MGC: { title: "MGC", hint: "工程品質" },
+      INT: { title: "INT", hint: "興趣探索" }
+    };
+    const STATUS_LABEL = { busy: "忙碌中", idle: "閒置", offline: "離線" };
+    const GROUP_ORDER = ["ODIN", "FPAI", "MGC", "INT"];
+    const DEFAULT_EMOJI = {
+      "ODIN-OFFICE": "🎀", "ODIN-MASTER": "👑", "ODIN-AUDIT": "🔍",
+      "FPAI-CIO": "🦁", "FPAI-FA": "📚", "FPAI-TA": "📈", "FPAI-NEWS": "📰",
+      "FPAI-FLOW": "🌊", "FPAI-MACRO": "🌏", "FPAI-SENT": "💖", "FPAI-CRO": "🛡️",
+      "MGC-MASTER": "🏡", "MGC-RCA": "🧩", "MGC-ENG": "🛠️",
+      "INT-MASTER": "🌈", "INT-AI": "🤖", "ODIN TRAVEL": "✈️"
+    };
+    const DEPT_GROUP = {
+      "總管": "ODIN", "稽核": "ODIN", "辦公室": "ODIN",
+      "FPAI": "FPAI", "MGC": "MGC", "INTERESTS": "INT", "INT": "INT"
+    };
+
+    let statusData = { updatedAt: "", summary: { total: 0, busy: 0, idle: 0, offline: 0 }, chatter: [], agents: [] };
+    let selectedGroup = "ALL";
+    let bubbleTimers = [];
+    let lastPollOk = true;
+    let lastPollAt = null;
+
+    function escapeHtml(value) {
+      return String(value)
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#39;");
+    }
+
+    function normalizeStatus(raw) {
+      const data = raw && typeof raw === "object" ? raw : {};
+      const agents = (data.agents || []).map(function (agent) {
+        let status = agent.status || "idle";
+        if (status === "working") status = "busy";
+        if (status === "blocked") status = "offline";
+        if (status !== "busy" && status !== "offline") status = "idle";
+        const group = agent.group || DEPT_GROUP[agent.department] || "ODIN";
+        return {
+          id: agent.id || agent.name,
+          name: agent.name,
+          group: GROUP_META[group] ? group : "ODIN",
+          emoji: agent.emoji || DEFAULT_EMOJI[agent.name] || "◎",
+          role: agent.role || "",
+          status: status,
+          activity: agent.activity || agent.currentTask || "",
+          lastActiveAt: agent.lastActiveAt || "",
+          bubbles: Array.isArray(agent.bubbles) ? agent.bubbles : []
+        };
+      });
+      const counts = countsFromAgents(agents);
+      const summaryIn = data.summary || {};
+      const summary = {
+        total: summaryIn.total != null ? summaryIn.total : counts.total,
+        busy: summaryIn.busy != null ? summaryIn.busy : (summaryIn.working != null ? summaryIn.working : counts.busy),
+        idle: summaryIn.idle != null ? summaryIn.idle : counts.idle,
+        offline: summaryIn.offline != null ? summaryIn.offline : (summaryIn.blocked != null ? summaryIn.blocked : counts.offline)
+      };
+      return {
+        updatedAt: data.updatedAt || "",
+        summary: summary,
+        chatter: Array.isArray(data.chatter) ? data.chatter : [],
+        agents: agents
+      };
+    }
+
+    function readEmbeddedStatus() {
+      try {
+        return normalizeStatus(JSON.parse(document.getElementById("embedded-status").textContent));
+      } catch (err) {
+        return normalizeStatus({ agents: [] });
+      }
+    }
+
+    function taipeiNow() { return new Date(); }
+
+    function formatClock(date) {
+      return new Intl.DateTimeFormat("zh-TW", {
+        timeZone: "Asia/Taipei",
+        hour: "2-digit",
+        minute: "2-digit",
+        second: "2-digit",
+        hour12: false
+      }).format(date);
+    }
+
+    function formatDateTime(iso) {
+      const date = new Date(iso);
+      if (Number.isNaN(date.getTime())) return "尚無紀錄";
+      return new Intl.DateTimeFormat("zh-TW", {
+        timeZone: "Asia/Taipei",
+        month: "numeric",
+        day: "numeric",
+        hour: "2-digit",
+        minute: "2-digit",
+        hour12: false
+      }).format(date) + "（台北時間）";
+    }
+
+    function relativeTime(iso) {
+      const date = new Date(iso);
+      if (Number.isNaN(date.getTime())) return "";
+      const sec = Math.round((taipeiNow() - date) / 1000);
+      if (sec < 45) return "剛剛";
+      const min = Math.round(sec / 60);
+      if (min < 60) return min + " 分鐘前";
+      const hr = Math.round(min / 60);
+      if (hr < 24) return hr + " 小時前";
+      return Math.round(hr / 24) + " 天前";
+    }
+
+    function collectBubbles(agent) {
+      const list = [];
+      if (Array.isArray(agent.bubbles)) list.push.apply(list, agent.bubbles);
+      if (statusData && Array.isArray(statusData.chatter)) list.push.apply(list, statusData.chatter);
+      list.push.apply(list, FALLBACK_CHATTER);
+      const seen = new Set();
+      const unique = [];
+      list.forEach(function (item) {
+        const text = String(item || "").trim();
+        if (!text || seen.has(text)) return;
+        seen.add(text);
+        unique.push(text);
+      });
+      return unique;
+    }
+
+    function pickBubble(pool, previous) {
+      const choices = previous ? pool.filter(function (item) { return item !== previous; }) : pool;
+      const source = choices.length ? choices : pool;
+      if (!source.length) return "";
+      return source[Math.floor(Math.random() * source.length)];
+    }
+
+    function countsFromAgents(agents) {
+      const counts = { total: agents.length, busy: 0, idle: 0, offline: 0 };
+      agents.forEach(function (agent) {
+        if (agent.status === "busy") counts.busy += 1;
+        else if (agent.status === "offline") counts.offline += 1;
+        else counts.idle += 1;
+      });
+      return counts;
+    }
+
+    function renderSummary() {
+      const summary = statusData.summary || countsFromAgents(statusData.agents || []);
+      const chips = [
+        { cls: "", label: "全部", value: summary.total },
+        { cls: "busy", label: "忙碌", value: summary.busy },
+        { cls: "idle", label: "閒置", value: summary.idle },
+        { cls: "offline", label: "離線", value: summary.offline }
+      ];
+      document.getElementById("summary").innerHTML = chips.map(function (chip) {
+        return '<div class="chip ' + chip.cls + '"><span class="dot"></span>' +
+          escapeHtml(chip.label) + ' <strong>' + escapeHtml(String(chip.value ?? 0)) + "</strong></div>";
+      }).join("");
+      const updated = statusData.updatedAt ? formatDateTime(statusData.updatedAt) : "尚無紀錄";
+      document.getElementById("updated").textContent = "狀態更新於 " + updated;
+    }
+
+    function renderFloor() {
+      const floor = document.getElementById("floor");
+      const agents = statusData.agents || [];
+      const byGroup = {};
+      GROUP_ORDER.forEach(function (g) { byGroup[g] = []; });
+      agents.forEach(function (agent) {
+        const key = GROUP_META[agent.group] ? agent.group : "ODIN";
+        if (!byGroup[key]) byGroup[key] = [];
+        byGroup[key].push(agent);
+      });
+      floor.innerHTML = GROUP_ORDER.map(function (groupId) {
+        const list = byGroup[groupId] || [];
+        if (!list.length) return "";
+        const meta = GROUP_META[groupId];
+        const hidden = selectedGroup !== "ALL" && selectedGroup !== groupId ? " hidden" : "";
+        return '<section class="group" data-group="' + groupId + '"' + hidden + ">" +
+          '<div class="group-title"><h2>' + escapeHtml(meta.title) + "</h2><span>" +
+          escapeHtml(meta.hint) + " · " + list.length + " 席</span></div>" +
+          '<div class="grid">' + list.map(renderCard).join("") + "</div></section>";
+      }).join("");
+      startBubbles();
+    }
+
+    function renderCard(agent) {
+      const status = agent.status || "idle";
+      const label = STATUS_LABEL[status] || STATUS_LABEL.idle;
+      const rel = relativeTime(agent.lastActiveAt);
+      const activity = status === "busy" && agent.activity
+        ? '<div class="activity">' + escapeHtml(agent.activity) + "</div>"
+        : (rel ? '<div class="activity">上次活動 ' + escapeHtml(rel) + "</div>" : "");
+      return '<article class="station is-' + status + '" data-id="' + escapeHtml(agent.id) +
+        '" data-status="' + status + '">' +
+        '<div class="bubble-slot"><div class="bubble" aria-hidden="true"></div></div>' +
+        '<div class="iso-scene" aria-hidden="true">' +
+          '<div class="tile"></div>' +
+          '<div class="chair"></div>' +
+          '<div class="torso"></div>' +
+          '<div class="avatar">' + escapeHtml(agent.emoji) + "</div>" +
+          '<div class="desk"><div class="desk-top"></div><div class="desk-side"></div>' +
+          '<div class="desk-front"></div><div class="monitor"></div><div class="plant"></div></div>' +
+        "</div>" +
+        '<div class="nameplate">' +
+          '<div class="agent-name">' + escapeHtml(agent.name) + "</div>" +
+          '<div class="agent-role">' + escapeHtml(agent.role) + "</div>" +
+          '<div class="badge"><span class="dot"></span>' + escapeHtml(label) + "</div>" +
+          activity +
+        "</div></article>";
+    }
+
+    function clearBubbleTimers() {
+      bubbleTimers.forEach(function (id) { clearTimeout(id); clearInterval(id); });
+      bubbleTimers = [];
+    }
+
+    function startBubbles() {
+      clearBubbleTimers();
+      const cards = Array.prototype.slice.call(document.querySelectorAll(".station"));
+      cards.forEach(function (card, index) {
+        const bubble = card.querySelector(".bubble");
+        if (!bubble) return;
+        const status = card.getAttribute("data-status");
+        const agent = ((statusData && statusData.agents) || []).find(function (item) {
+          return item.id === card.getAttribute("data-id");
+        });
+        if (status === "busy") {
+          bubble.textContent = (agent && agent.activity) ? agent.activity : "正在處理事務";
+          bubble.classList.add("show");
+          return;
+        }
+        if (status === "offline") {
+          bubble.textContent = "暫時不在座位上";
+          bubble.classList.add("show");
+          return;
+        }
+        const pool = collectBubbles(agent || {});
+        let previous = "";
+        function showNext() {
+          previous = pickBubble(pool, previous);
+          bubble.classList.remove("show");
+          const tid = setTimeout(function () {
+            bubble.textContent = previous;
+            bubble.classList.add("show");
+          }, 280);
+          bubbleTimers.push(tid);
+        }
+        const starter = setTimeout(function () {
+          showNext();
+          const tick = setInterval(showNext, BUBBLE_MS + Math.floor(Math.random() * 2500));
+          bubbleTimers.push(tick);
+        }, 400 + index * 220);
+        bubbleTimers.push(starter);
+      });
+    }
+
+    function setError(message) {
+      const banner = document.getElementById("banner");
+      if (!message) {
+        banner.classList.remove("show");
+        banner.textContent = "";
+        return;
+      }
+      banner.textContent = message;
+      banner.classList.add("show");
+    }
+
+    function updateSyncNote() {
+      const el = document.getElementById("sync-note");
+      if (!lastPollAt) {
+        el.textContent = "每 45 秒同步 status.json";
+        return;
+      }
+      const when = formatClock(lastPollAt);
+      el.textContent = lastPollOk
+        ? "已於 " + when + " 同步 · 每 45 秒再讀一次"
+        : "上次同步未成功（" + when + "）· 將自動重試";
+    }
+
+    async function pollStatus() {
+      try {
+        const response = await fetch("./status.json?t=" + Date.now(), { cache: "no-store" });
+        if (!response.ok) throw new Error("HTTP " + response.status);
+        const raw = await response.json();
+        statusData = normalizeStatus(raw);
+        lastPollOk = true;
+        lastPollAt = new Date();
+        setError("");
+        renderSummary();
+        renderFloor();
+        updateSyncNote();
+      } catch (err) {
+        lastPollOk = false;
+        lastPollAt = new Date();
+        if (!statusData.agents || !statusData.agents.length) statusData = readEmbeddedStatus();
+        const fileHint = location.protocol === "file:"
+          ? "目前是用檔案直接開啟，瀏覽器會擋住讀取 status.json。請以本機伺服器開啟，或稍候由 GitHub Pages 提供。"
+          : "暫時讀不到最新的 status.json，先顯示上次或內建備用資料，稍後會自動重試。";
+        setError("同步狀態時遇到一點狀況。" + fileHint);
+        renderSummary();
+        renderFloor();
+        updateSyncNote();
+      }
+    }
+
+    function tickClock() {
+      document.getElementById("clock").textContent = formatClock(taipeiNow());
+    }
+
+    document.getElementById("filters").addEventListener("click", function (event) {
+      const button = event.target.closest("button[data-group]");
+      if (!button) return;
+      selectedGroup = button.getAttribute("data-group");
+      document.querySelectorAll("#filters button").forEach(function (item) {
+        item.setAttribute("aria-pressed", item === button ? "true" : "false");
+      });
+      document.querySelectorAll(".group").forEach(function (section) {
+        const show = selectedGroup === "ALL" || section.getAttribute("data-group") === selectedGroup;
+        section.hidden = !show;
+      });
+    });
+
+    tickClock();
+    setInterval(tickClock, 1000);
+    statusData = readEmbeddedStatus();
+    renderSummary();
+    renderFloor();
+    pollStatus();
+    setInterval(pollStatus, POLL_MS);
+  </script>
+</body>
+</html>
