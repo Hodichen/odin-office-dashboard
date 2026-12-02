@@ -1,9 +1,9 @@
 {
-  "updatedAt": "2026-12-02T14:12:02+08:00",
+  "updatedAt": "2026-12-02T14:20:50+08:00",
   "summary": {
     "total": 17,
-    "busy": 4,
-    "idle": 13,
+    "busy": 5,
+    "idle": 12,
     "offline": 0
   },
   "chatter": [
@@ -274,14 +274,15 @@
       "group": "INT",
       "emoji": "✈️",
       "role": "旅遊總監",
-      "status": "idle",
-      "activity": "",
-      "lastActiveAt": "2026-12-02T09:42:00+08:00",
+      "status": "busy",
+      "activity": "規劃 12/17–21 東京行程",
+      "lastActiveAt": "2026-12-02T14:20:50+08:00",
       "bubbles": [
         "地圖折好了",
         "想喝當地的一杯茶",
         "下一站去看海也好"
-      ]
+      ],
+      "busyUntil": "2026-12-02T15:05:50+08:00"
     }
   ]
 }
