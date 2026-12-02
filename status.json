@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-02T10:53:45+08:00",
+  "updatedAt": "2026-12-02T14:00:23+08:00",
   "summary": {
     "total": 17,
     "busy": 0,
@@ -46,8 +46,8 @@
       "emoji": "👑",
       "role": "全域總管",
       "status": "idle",
-      "activity": "",
-      "lastActiveAt": "2026-12-02T10:05:00+08:00",
+      "activity": "跟主人對話中",
+      "lastActiveAt": "2026-12-02T14:00:23+08:00",
       "bubbles": [
         "大家都還好嗎",
         "記得喝一口溫水",

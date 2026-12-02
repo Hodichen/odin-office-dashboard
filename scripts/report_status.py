@@ -21,7 +21,7 @@ TPE = timezone(timedelta(hours=8))
 def call(method, url, token, body=None):
     req = urllib.request.Request(url, method=method, data=json.dumps(body).encode() if body else None, headers={
         "Authorization": f"Bearer {token}", "Accept": "application/vnd.github+json",
-        "X-GitHub-Api-Version": "2022-11-28", "User-Agent": "odin-status-reporter"})
+        "X-GitHub-Api-Version": "2022-11-28", "User-Agent": "odin-status-reporter", "Content-Type": "application/json"})
     with urllib.request.urlopen(req, timeout=20) as r:
         return json.loads(r.read().decode())
 
