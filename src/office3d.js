@@ -909,8 +909,11 @@ function renderChrome() {
   if (!busy.length && !off.length) v = `${n} 位 Bot 全部閒置，大家在辦公室裡晃來晃去聊天。`;
   else if (busy.length) v = `${busy.length} 位工作中：${busy.slice(0, 4).map(a => a.name).join('、')}${busy.length > 4 ? ' 等' : ''}｜${idle.length} 位閒置${off.length ? `｜${off.length} 位離線` : ''}`;
   else v = `沒有人在工作｜${idle.length} 位閒置｜${off.length} 位離線`;
-  document.getElementById('verdict').textContent = (state.demo ? '【示範】' : '') + v;
-  document.getElementById('meta').textContent = `資料更新：${fmt(state.data.updatedAt)}（${rel(state.data.updatedAt)}）${state.fromFallback ? '｜讀不到 status.json，顯示內建資料' : ''}`;
+  const ageMin = (Date.now() - Date.parse(state.data.updatedAt)) / 60000, stale = !state.demo && !(ageMin < 15);
+  const vEl = document.getElementById('verdict');
+  vEl.textContent = (state.demo ? '【示範】' : '') + (stale ? `⚠ 狀態資料停在 ${fmt(state.data.updatedAt)}（${rel(state.data.updatedAt)}），畫面不是即時狀態` : v);
+  vEl.classList.toggle('stale', stale);
+  document.getElementById('meta').textContent = `資料更新：${fmt(state.data.updatedAt)}（${rel(state.data.updatedAt)}）${stale ? '｜Bot 還沒有回報狀態，請用 scripts/report_status.py 讓 Bot 更新 status.json' : ''}${state.fromFallback ? '｜讀不到 status.json，顯示內建資料' : ''}`;
   document.getElementById('pills').innerHTML =
     `<span class="pill"><span class="dot d-busy"></span>工作中 <b>${busy.length}</b></span>` +
     `<span class="pill"><span class="dot d-idle"></span>閒置 <b>${idle.length}</b></span>` +
@@ -927,6 +930,11 @@ function renderChrome() {
 const rndI = i => { const x = Math.sin(i * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); };
 function normalize(data) {
   const agents = (data.agents || []).map((a, i) => ({...a, status: ['busy', 'idle', 'offline'].includes(a.status) ? a.status : 'idle', group: a.group || 'OTHER', _i: i}));
+  // 心跳規則：寫著閒置、但 lastActiveAt 在 5 分鐘內 → 視為正在工作（只要更新時間戳就會亮起來）
+  for (const a of agents) {
+    const age = (Date.now() - Date.parse(a.lastActiveAt)) / 60000;
+    if (a.status === 'idle' && age >= 0 && age < 5) { a.status = 'busy'; a.activity = a.activity || '對話中'; a._auto = true; }
+  }
   if (state.demo) {
     const pick = [...agents].sort((a, b) => rndI(a._i + 41) - rndI(b._i + 41));
     pick.slice(0, 6).forEach((a, k) => { a.status = 'busy'; a.activity = DEMO_TASKS[k % DEMO_TASKS.length]; });
