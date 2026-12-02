@@ -1,0 +1,885 @@
+<!DOCTYPE html>
+<html lang="zh-Hant-TW">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#EADBC8">
+<meta name="description" content="ODIN 數位辦公室：45 度等角黏土微縮辦公室，即時顯示每位 Bot 的狀態">
+<title>ODIN 數位辦公室</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><path d='M20 92 C14 50 30 12 50 10 C70 12 86 50 80 92 C60 98 40 98 20 92Z' fill='%23E8834E'/><ellipse cx='40' cy='48' rx='5' ry='7' fill='%23222'/><ellipse cx='60' cy='48' rx='5' ry='7' fill='%23222'/></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@500;700;900&display=swap" rel="stylesheet">
+<style>
+:root{
+  --ink:#4A3B32; --muted:#8B776A; --card:#FBF4EA; --line:rgba(110,70,45,.14);
+  --busy:#E0703F; --idle:#6FA35E; --off:#A79C94;
+  --font:"Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-serif;
+}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{font-family:var(--font);color:var(--ink);min-height:100vh;
+  background:radial-gradient(1200px 520px at 50% -8%,#FAF1E4,transparent 62%),linear-gradient(#EFE3D3,#E4D0BA)}
+.wrap{max-width:1480px;margin:0 auto;padding:18px 18px 48px}
+header{display:flex;flex-wrap:wrap;gap:14px 24px;align-items:flex-end;justify-content:space-between;margin-bottom:14px}
+h1{margin:0;font-size:24px;font-weight:900;letter-spacing:.03em}
+.verdict{margin:6px 0 0;font-size:17px;font-weight:700}
+.meta{font-size:13px;color:var(--muted);margin-top:4px}
+.right{display:flex;flex-direction:column;gap:10px;align-items:flex-end}
+.pills,.tools{display:flex;gap:8px;flex-wrap:wrap}
+.pill{display:flex;align-items:center;gap:8px;padding:7px 14px;border-radius:999px;background:var(--card);
+  box-shadow:inset 0 -3px 0 rgba(120,80,50,.12),0 4px 10px rgba(120,80,50,.12);font-weight:700;font-size:14px}
+.pill b{font-size:19px}
+.dot{width:10px;height:10px;border-radius:50%;display:inline-block;flex:none}
+.d-busy{background:var(--busy)} .d-idle{background:var(--idle)} .d-offline{background:var(--off)}
+.tools button{font:inherit;font-size:13px;font-weight:700;color:var(--ink);border:0;cursor:pointer;padding:7px 13px;border-radius:14px;
+  background:linear-gradient(#FFF8EE,#F1E2CF);box-shadow:inset 0 -3px 0 rgba(120,80,50,.15),0 3px 8px rgba(120,80,50,.12)}
+.tools button[aria-pressed="true"]{background:linear-gradient(#F6D9C2,#EBC3A3)}
+.tools button:active{transform:translateY(1px)}
+.stage{position:relative;border-radius:30px;overflow:auto;-webkit-overflow-scrolling:touch;
+  background:radial-gradient(900px 500px at 50% 30%,#F6EADB,#E6D3BD);
+  box-shadow:inset 0 2px 0 rgba(255,255,255,.6),0 18px 40px rgba(110,70,40,.18)}
+.scene{position:relative;min-width:1000px}
+.scene svg{display:block;width:100%;height:auto}
+.grain{position:absolute;inset:0;pointer-events:none;mix-blend-mode:multiply;opacity:.32;
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .45 0 0 0 0 .35 0 0 0 0 .28 0 0 0 .55 0'/%3E%3C/filter%3E%3Crect width='180' height='180' filter='url(%23n)'/%3E%3C/svg%3E")}
+.hint{font-size:12px;color:var(--muted);margin:8px 4px 0}
+
+/* SVG 角色 */
+.agent{cursor:pointer}
+.agent .anim{transform-box:fill-box;transform-origin:50% 100%;animation:breathe 3.8s ease-in-out infinite}
+.agent.st-busy .anim{animation:typing .42s ease-in-out infinite}
+.agent.st-offline .anim{animation:breathe 6s ease-in-out infinite}
+.agent:hover,.agent.sel{filter:brightness(1.08) drop-shadow(0 0 5px rgba(255,250,235,.95))}
+.eyes{transform-box:fill-box;transform-origin:50% 50%;animation:blink 5.5s infinite}
+@keyframes breathe{0%,100%{transform:scale(1,1)}50%{transform:scale(1.03,.97)}}
+@keyframes typing{0%,100%{transform:translateY(0)}50%{transform:translateY(-2px)}}
+@keyframes blink{0%,95%,100%{transform:scaleY(1)}97%{transform:scaleY(.1)}}
+.glow{animation:glow 2.2s ease-in-out infinite}
+@keyframes glow{0%,100%{opacity:.75}50%{opacity:1}}
+.bubble{transform-box:fill-box;transform-origin:20% 100%;animation:pop .38s cubic-bezier(.3,1.6,.5,1) both}
+@keyframes pop{from{transform:scale(.2);opacity:0}to{transform:scale(1);opacity:1}}
+.zz{animation:zz 2.6s ease-in-out infinite}
+@keyframes zz{0%{opacity:0;transform:translateY(4px)}40%{opacity:1}100%{opacity:0;transform:translateY(-10px)}}
+#labels.hide{display:none}
+.selring{transform-box:fill-box;transform-origin:center;animation:ring 1.4s ease-out infinite}
+@keyframes ring{from{transform:scale(.7);opacity:1}to{transform:scale(1.25);opacity:0}}
+.deskhit{cursor:pointer}
+@media (prefers-reduced-motion:reduce){*{animation:none!important}}
+
+/* 名冊 */
+.roster{margin-top:18px;display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:14px}
+.team{background:var(--card);border-radius:22px;padding:14px 16px;box-shadow:inset 0 -4px 0 rgba(120,80,50,.08),0 6px 16px rgba(120,80,50,.1)}
+.team h3{margin:0 0 10px;font-size:15px;display:flex;align-items:center;gap:8px}
+.team h3 i{width:14px;height:14px;border-radius:5px;display:inline-block}
+.team h3 small{color:var(--muted);font-weight:500}
+.chips{display:flex;flex-wrap:wrap;gap:7px}
+.chip{font:inherit;font-size:13px;font-weight:700;color:var(--ink);border:1px solid var(--line);background:#FFFBF5;border-radius:999px;
+  padding:5px 11px 5px 8px;cursor:pointer;display:flex;align-items:center;gap:6px}
+.chip:hover{background:#FFF1E2}
+.chip.st-offline{opacity:.6}
+
+/* 詳情面板 */
+.panel{position:fixed;top:16px;right:16px;bottom:16px;width:min(360px,calc(100vw - 32px));background:var(--card);border-radius:26px;
+  box-shadow:0 24px 60px rgba(90,55,30,.28),inset 0 -5px 0 rgba(120,80,50,.08);padding:22px;transform:translateX(120%);
+  transition:transform .35s cubic-bezier(.3,1.2,.5,1);z-index:20;overflow:auto}
+.panel.open{transform:none}
+.panel .x{position:absolute;top:12px;right:14px;border:0;background:none;font-size:26px;color:var(--muted);cursor:pointer}
+.ava{width:74px;height:74px;border-radius:40% 40% 36% 36%;display:grid;place-items:center;font-size:34px;
+  box-shadow:inset -6px -8px 12px rgba(0,0,0,.18),inset 6px 6px 10px rgba(255,255,255,.45),0 8px 16px rgba(90,55,30,.2)}
+.panel h2{margin:14px 0 2px;font-size:22px}
+.panel .role{color:var(--muted);font-weight:700}
+.kv{margin:16px 0 0;display:grid;grid-template-columns:84px 1fr;gap:9px 10px;font-size:14px}
+.kv dt{color:var(--muted)} .kv dd{margin:0;font-weight:700}
+.panel h4{margin:18px 0 8px;font-size:13px;color:var(--muted)}
+.says{display:flex;flex-direction:column;gap:6px}
+.says span{background:#fff;border:1px solid var(--line);border-radius:14px 14px 14px 4px;padding:6px 11px;font-size:14px;width:fit-content}
+.idtxt{font-size:11px;color:var(--muted);word-break:break-all;margin-top:16px}
+@media (max-width:640px){
+  h1{font-size:20px} .verdict{font-size:15px} .right{align-items:flex-start}
+  .panel{top:auto;left:10px;right:10px;bottom:10px;width:auto;max-height:70vh;transform:translateY(120%)}
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div>
+      <h1>ODIN 數位辦公室</h1>
+      <p class="verdict" id="verdict">讀取中…</p>
+      <div class="meta" id="meta"></div>
+    </div>
+    <div class="right">
+      <div class="pills" id="pills"></div>
+      <div class="tools">
+        <button id="btnLabels" aria-pressed="true">名牌</button>
+        <button id="btnDemo" aria-pressed="false" title="隨機讓幾位進入工作狀態，預覽忙碌時的樣子">示範：忙碌</button>
+        <button id="btnRefresh">重新整理</button>
+      </div>
+    </div>
+  </header>
+
+  <div class="stage" id="stage">
+    <div class="scene">
+      <svg id="office" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="ODIN 等角辦公室"></svg>
+      <div class="grain"></div>
+    </div>
+  </div>
+  <p class="hint">點任何一位 Bot 或書桌看詳情｜工作中的坐在自己的座位、螢幕會發光；閒置的會去懶骨頭、會議桌或飲水機旁聊天｜每 60 秒自動讀取 status.json</p>
+
+  <section class="roster" id="roster"></section>
+</div>
+
+<aside class="panel" id="panel" aria-hidden="true">
+  <button class="x" id="pclose" aria-label="關閉">×</button>
+  <div id="pbody"></div>
+</aside>
+
+<script type="application/json" id="fallback">
+{"updatedAt":"2026-12-02T10:53:45+08:00","chatter":["窗外的光線很柔和","要不要喝杯溫茶？","伸個懶腰也好","桌上的多肉又長高了","慢慢來就好","先休息五分鐘","大家辛苦了"],
+"agents":[
+{"id":"57b60dd1","name":"ODIN-OFFICE","group":"ODIN","emoji":"🎀","role":"辦公室美化管理","status":"idle","lastActiveAt":"2026-12-02T10:22:00+08:00","bubbles":["角落再柔一點就好"]},
+{"id":"2c1aa01c","name":"ODIN-MASTER","group":"ODIN","emoji":"👑","role":"全域總管","status":"idle","lastActiveAt":"2026-12-02T10:05:00+08:00","bubbles":["大家都還好嗎"]},
+{"id":"5555151b","name":"ODIN-AUDIT","group":"ODIN","emoji":"🔍","role":"獨立稽核","status":"idle","lastActiveAt":"2026-12-02T09:48:00+08:00","bubbles":["清單對過一遍了"]},
+{"id":"b34d63e3","name":"FPAI-CIO","group":"FPAI","emoji":"🦁","role":"投資長","status":"idle","lastActiveAt":"2026-12-02T09:55:00+08:00","bubbles":["咖啡還溫著"]},
+{"id":"6cc4cd5b","name":"FPAI-FA","group":"FPAI","emoji":"📚","role":"基本面","status":"idle","lastActiveAt":"2026-12-02T09:30:00+08:00","bubbles":["筆記寫得很整齊"]},
+{"id":"c2b3fbc4","name":"FPAI-TA","group":"FPAI","emoji":"📈","role":"技術面","status":"idle","lastActiveAt":"2026-12-02T09:12:00+08:00","bubbles":["喝口茶再看一眼"]},
+{"id":"ba70bc79","name":"FPAI-NEWS","group":"FPAI","emoji":"📰","role":"消息面","status":"idle","lastActiveAt":"2026-12-02T10:18:00+08:00","bubbles":["今天的消息都很安靜"]},
+{"id":"3171b543","name":"FPAI-FLOW","group":"FPAI","emoji":"🌊","role":"籌碼面","status":"idle","lastActiveAt":"2026-12-02T09:40:00+08:00","bubbles":["今天節奏很平穩"]},
+{"id":"91f816c7","name":"FPAI-MACRO","group":"FPAI","emoji":"🌏","role":"總經產業","status":"idle","lastActiveAt":"2026-12-02T08:55:00+08:00","bubbles":["窗外的雲很淡"]},
+{"id":"7af54bb6","name":"FPAI-SENT","group":"FPAI","emoji":"💖","role":"社群情緒","status":"idle","lastActiveAt":"2026-12-02T10:08:00+08:00","bubbles":["今天氣氛很溫柔"]},
+{"id":"6743c9aa","name":"FPAI-CRO","group":"FPAI","emoji":"🛡️","role":"反向風險","status":"idle","lastActiveAt":"2026-12-02T09:20:00+08:00","bubbles":["穩穩的比較安心"]},
+{"id":"c05fedad","name":"MGC-MASTER","group":"MGC","emoji":"🏡","role":"部門入口","status":"idle","lastActiveAt":"2026-12-02T09:35:00+08:00","bubbles":["請進，先坐一下"]},
+{"id":"c6236e4e","name":"MGC-RCA","group":"MGC","emoji":"🧩","role":"根因分析","status":"idle","lastActiveAt":"2026-12-02T09:15:00+08:00","bubbles":["這塊好像對上了"]},
+{"id":"6fbeba3d","name":"MGC-ENG","group":"MGC","emoji":"🛠️","role":"工程評估","status":"idle","lastActiveAt":"2026-12-02T09:05:00+08:00","bubbles":["工具都歸位了"]},
+{"id":"9c911c56","name":"INT-MASTER","group":"INT","emoji":"🌈","role":"興趣入口","status":"idle","lastActiveAt":"2026-12-02T09:50:00+08:00","bubbles":["不急，慢慢想"]},
+{"id":"01c3a595","name":"INT-AI","group":"INT","emoji":"🤖","role":"AI 研究","status":"idle","lastActiveAt":"2026-12-02T09:28:00+08:00","bubbles":["也需要安靜充電"]},
+{"id":"c43e6ef5","name":"ODIN TRAVEL","group":"INT","emoji":"✈️","role":"旅遊總監","status":"idle","lastActiveAt":"2026-12-02T09:42:00+08:00","bubbles":["地圖折好了"]}
+]}
+</script>
+
+<script>
+(() => {
+'use strict';
+/* ================= 基本設定 ================= */
+const GROUPS = {
+  ODIN: {name:'ODIN 核心', mat:'#EBB9AE', chair:'#C9736A'},
+  FPAI: {name:'FPAI 投研', mat:'#BCD3A8', chair:'#6E9D5F'},
+  MGC:  {name:'MGC 工程',  mat:'#EDD08F', chair:'#D19A3E'},
+  INT:  {name:'INT 興趣',  mat:'#CDBCE6', chair:'#8E7CC3'}
+};
+const OTHER = {name:'其他', mat:'#D9C9B8', chair:'#9C8676'};
+const GROUP_ORDER = ['ODIN','FPAI','MGC','INT'];
+const PALETTE = ['#E8834E','#E59AAA','#5B8FD6','#7DB46C','#9A7BD0','#F0BE4A','#4DB6AC','#D9645A','#86B4E6','#C99A6C','#EF9FC6','#6F9E8F','#F2A25C','#7F8FD9','#A8C25A','#D47FA6','#59A5C9'];
+const BAG_COLORS = ['#EBBB45','#5D86C4','#6E9D5F','#D98B9B','#8E7CC3','#E07A4F'];
+const STATUS_TXT = {busy:'工作中', idle:'閒置', offline:'離線'};
+const DEMO_TASKS = ['整理今日報表','掃描盤後新聞','回測新策略','撰寫週報','比對稽核清單','分析籌碼變化','調整辦公室配色','整理旅遊行程','追蹤 AI 論文'];
+
+/* ================= 等角投影 ================= */
+const HX = 32, HY = 16, ZH = 40;          // 2:1 等角，1 格 = 64×32px，1 單位高 = 40px
+let OX = 0, OY = 0, VW = 0, VH = 0;
+const P = (x, y, z = 0) => [(x - y) * HX + OX, (x + y) * HY - z * ZH + OY];
+const f = n => Math.round(n * 10) / 10;
+const pts = a => a.map(p => f(p[0]) + ',' + f(p[1])).join(' ');
+// 平面座標系：在地板 / 牆面 / 家具表面上直接畫 2D 圖形
+const M = {
+  floor: (z = 0) => { const [ox, oy] = P(0, 0, z); return `matrix(32,16,-32,16,${f(ox)},${f(oy)})`; }, // (u=x, v=y)
+  yFace: (y)     => { const [ox, oy] = P(0, y, 0); return `matrix(32,16,0,40,${f(ox)},${f(oy)})`; },   // (u=x, w=-z)
+  xFace: (x)     => { const [ox, oy] = P(x, 0, 0); return `matrix(32,-16,0,40,${f(ox)},${f(oy)})`; }   // (u=-y, w=-z)
+};
+
+/* ================= 顏色 ================= */
+const hex2rgb = h => { h = h.replace('#', ''); return [0, 2, 4].map(i => parseInt(h.substr(i, 2), 16)); };
+const rgb2hex = a => '#' + a.map(v => Math.max(0, Math.min(255, Math.round(v))).toString(16).padStart(2, '0')).join('');
+const mix = (a, b, t) => { const A = hex2rgb(a), B = hex2rgb(b); return rgb2hex(A.map((v, i) => v + (B[i] - v) * t)); };
+const shade = (c, t) => t >= 0 ? mix(c, '#FFF8EE', t) : mix(c, '#2B1A12', -t);
+let defsExtra = new Map();
+function clayGrad(c) {
+  const id = 'cg' + c.slice(1);
+  if (!defsExtra.has(id)) defsExtra.set(id,
+    `<radialGradient id="${id}" cx="36%" cy="28%" r="80%"><stop offset="0" stop-color="${shade(c,.42)}"/><stop offset=".5" stop-color="${c}"/><stop offset="1" stop-color="${shade(c,-.32)}"/></radialGradient>`);
+  return id;
+}
+function cylGrad(c) {
+  const id = 'cy' + c.slice(1);
+  if (!defsExtra.has(id)) defsExtra.set(id,
+    `<linearGradient id="${id}" x1="0" x2="1"><stop offset="0" stop-color="${shade(c,.12)}"/><stop offset=".45" stop-color="${c}"/><stop offset="1" stop-color="${shade(c,-.28)}"/></linearGradient>`);
+  return id;
+}
+// 可重現的亂數
+const rnd = (i) => { const x = Math.sin(i * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); };
+
+/* ================= 基本形狀 ================= */
+const poly = (a, c, sw = 2.4) => `<polygon points="${pts(a)}" fill="${c}" stroke="${c}" stroke-width="${sw}" stroke-linejoin="round"/>`;
+function box(x, y, z, w, d, h, c, o = {}) {
+  const t = z + h;
+  const top = [P(x,y,t), P(x+w,y,t), P(x+w,y+d,t), P(x,y+d,t)];
+  const L = [P(x,y+d,t), P(x+w,y+d,t), P(x+w,y+d,z), P(x,y+d,z)];
+  const R = [P(x+w,y,t), P(x+w,y+d,t), P(x+w,y+d,z), P(x+w,y,z)];
+  const sw = o.sw ?? 2.4;
+  let s = o.filter === false ? '' : `<g filter="url(#${o.filter || 'clay'})">`;
+  s += poly(L, o.left || c, sw) + (o.noAo ? '' : `<polygon points="${pts(L)}" fill="url(#ao)"/>`);
+  s += poly(R, o.right || shade(c, -.17), sw) + (o.noAo ? '' : `<polygon points="${pts(R)}" fill="url(#ao)"/>`);
+  s += poly(top, o.top || shade(c, .14), sw) + `<polygon points="${pts(top)}" fill="url(#sheen)"/>`;
+  s += `<polyline points="${pts([P(x,y+d,t), P(x+w,y+d,t), P(x+w,y,t)])}" fill="none" stroke="rgba(255,248,236,.55)" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/>`;
+  return s + (o.filter === false ? '' : '</g>');
+}
+function shadowAt(x, y, rx, ry, op = 1) {
+  const [cx, cy] = P(x, y, 0);
+  return `<ellipse cx="${f(cx)}" cy="${f(cy)}" rx="${f(rx)}" ry="${f(ry)}" fill="url(#shad)" opacity="${op}"/>`;
+}
+const boxShadow = (x, y, w, d) => shadowAt(x + w / 2 + .15, y + d / 2 + .15, (w + d) * 22 + 10, (w + d) * 11 + 6);
+function cyl(x, y, z, r, h, c) {
+  const [bx, by] = P(x, y, z), ty = by - h * ZH, rx = r * 45.25, ry = r * 22.63;
+  return `<g filter="url(#clayS)"><path d="M${f(bx-rx)},${f(ty)} L${f(bx-rx)},${f(by)} A${f(rx)} ${f(ry)} 0 0 0 ${f(bx+rx)},${f(by)} L${f(bx+rx)},${f(ty)}Z" fill="url(#${cylGrad(c)})"/>` +
+         `<ellipse cx="${f(bx)}" cy="${f(ty)}" rx="${f(rx)}" ry="${f(ry)}" fill="${shade(c,.2)}" stroke="${shade(c,.38)}" stroke-width=".8"/></g>`;
+}
+function mug(x, y, z, c = '#FFF4E4') {
+  const [bx, by] = P(x, y, z);
+  return `<path d="M${f(bx+4.5)},${f(by-5)} q4,0 4,3 t-4,3" fill="none" stroke="${shade(c,-.15)}" stroke-width="1.6"/>` +
+    cyl(x, y, z, .1, .17, c) + `<ellipse cx="${f(bx)}" cy="${f(by-6.8)}" rx="3" ry="1.4" fill="#7A4B32"/>`;
+}
+function plant(x, y, sz = 1, pot = '#C77B5B', seed = 1) {
+  const h = .44 * sz, r = .27 * sz;
+  let s = shadowAt(x + .1, y + .1, r * 70, r * 35) + cyl(x, y, 0, r, h, pot);
+  const [tx, ty] = P(x, y, h);
+  s += `<ellipse cx="${f(tx)}" cy="${f(ty)}" rx="${f(r*40)}" ry="${f(r*20)}" fill="#6B4A36"/>`;
+  const n = 9;
+  s += '<g filter="url(#clayS)">';
+  for (let pass = 0; pass < 2; pass++) for (let i = pass; i < n; i += 2) {
+    const ang = -80 + i * 160 / (n - 1) + (rnd(seed * 13 + i) - .5) * 14;
+    const L = (30 + rnd(seed * 7 + i) * 18) * sz * (1 - Math.abs(ang) / 260);
+    const w = 7.5 * sz;
+    s += `<g transform="translate(${f(tx)},${f(ty-2)}) rotate(${f(ang)})"><path d="M0,0 Q${f(w)},${f(-L*.45)} 0,${f(-L)} Q${f(-w)},${f(-L*.45)} 0,0Z" fill="url(#${pass ? 'leaf' : 'leafD'})"/>` +
+         `<path d="M0,-2 L0,${f(-L*.85)}" stroke="rgba(40,70,35,.35)" stroke-width="1"/></g>`;
+  }
+  return s + '</g>';
+}
+function succulent(x, y, z) {
+  const [bx, by] = P(x, y, z);
+  let s = cyl(x, y, z, .11, .14, '#D9926E');
+  for (let i = 0; i < 5; i++) {
+    const a = -60 + i * 30;
+    s += `<ellipse cx="${f(bx)}" cy="${f(by-9)}" rx="2.6" ry="6.5" fill="url(#leaf)" transform="rotate(${a} ${f(bx)} ${f(by-6)})"/>`;
+  }
+  return s;
+}
+function textW(str, fs) { let w = 0; for (const ch of str) w += /[\x00-\xff]/.test(ch) ? .58 : 1; return w * fs; }
+const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+
+/* ================= 黏土角色 ================= */
+function accessoryFor(a) {
+  if (a.accessory) return a.accessory;
+  const n = (a.name || '').toUpperCase();
+  if (n === 'ODIN-MASTER') return 'crown';
+  if (n.includes('OFFICE')) return 'bow';
+  if (n.includes('MASTER')) return 'cap';
+  if (/AUDIT|-FA$|RCA/.test(n)) return 'glasses';
+  if (/ENG/.test(n)) return 'hardhat';
+  if (/-AI$/.test(n)) return 'headphones';
+  if (/TRAVEL/.test(n)) return 'sunhat';
+  if (/CIO/.test(n)) return 'tie';
+  return '';
+}
+function accessorySVG(kind) {
+  switch (kind) {
+    case 'crown': return `<path d="M-11,-49 L-12,-61 L-5.5,-54.5 L0,-63 L5.5,-54.5 L12,-61 L11,-49Z" fill="#F2C14E" stroke="#C8962B" stroke-width="1.2" stroke-linejoin="round"/><circle cx="0" cy="-53" r="1.8" fill="#E2574C"/>`;
+    case 'bow': return `<g transform="translate(10,-46) rotate(-18)"><path d="M0,0 C-4,-7 -13,-6 -12,0 C-13,6 -4,7 0,0Z" fill="#E46F8E"/><path d="M0,0 C4,-7 13,-6 12,0 C13,6 4,7 0,0Z" fill="#E46F8E"/><circle r="2.8" fill="#C94F70"/></g>`;
+    case 'cap': return `<path d="M-17.5,-40 C-18,-57 18,-57 17.5,-40Z" fill="#4C6FB0"/><path d="M6,-41 Q22,-43 27,-38 Q16,-35.5 5,-38.5Z" fill="#3D5A93"/><circle cx="0" cy="-54" r="2" fill="#3D5A93"/>`;
+    case 'glasses': return `<g fill="rgba(255,255,255,.18)" stroke="#3A2A22" stroke-width="1.5"><circle cx="-7" cy="-30" r="5.6"/><circle cx="7" cy="-30" r="5.6"/></g><path d="M-1.4,-30 L1.4,-30" stroke="#3A2A22" stroke-width="1.5"/>`;
+    case 'hardhat': return `<path d="M-16,-41 C-16,-58 16,-58 16,-41Z" fill="#F2C14E"/><rect x="-20" y="-43" width="40" height="4.5" rx="2.2" fill="#D9A632"/><path d="M0,-56 L0,-43" stroke="#D9A632" stroke-width="3"/>`;
+    case 'headphones': return `<path d="M-19,-30 C-21,-62 21,-62 19,-30" fill="none" stroke="#3E3F52" stroke-width="3.5"/><rect x="-24" y="-36" width="8" height="13" rx="4" fill="#5B5D78"/><rect x="16" y="-36" width="8" height="13" rx="4" fill="#5B5D78"/>`;
+    case 'sunhat': return `<ellipse cx="0" cy="-45" rx="24" ry="5.5" fill="#E6C98E"/><path d="M-12,-45 C-12,-58 12,-58 12,-45Z" fill="#E9D3A2"/><path d="M-12,-47 L12,-47" stroke="#D9645A" stroke-width="3"/>`;
+    case 'tie': return `<path d="M0,-17 L-3,-14 L0,-4 L3,-14Z" fill="#B23A48"/><path d="M-2.5,-18 L2.5,-18 L1.5,-15.5 L-1.5,-15.5Z" fill="#8C2433"/>`;
+    default: return '';
+  }
+}
+// 角色本體（會被烘成圖片）；眼睛另外疊上去才能眨眼
+function blobBody(a, pose, gid) {
+  const off = a.status === 'offline';
+  const c = off ? mix(a.color, '#BDB5AE', .55) : a.color;
+  const g = gid || clayGrad(c), arm = shade(c, -.1);
+  const lift = pose === 'stand' ? 10 : 0;
+  let s = '';
+  if (pose === 'stand') s += `<path d="M-8,-12 L-8,-2 M8,-12 L8,-2" stroke="url(#${g})" stroke-width="10" stroke-linecap="round"/><ellipse cx="-8.5" cy="-1" rx="6" ry="3" fill="${shade(c,-.2)}"/><ellipse cx="8.5" cy="-1" rx="6" ry="3" fill="${shade(c,-.2)}"/>`;
+  s += `<g transform="translate(0,${-lift})">`;
+  s += `<path d="M-20,0 C-23,-22 -17,-50 0,-52 C17,-50 23,-22 20,0 C12,4 -12,4 -20,0Z" fill="url(#${g})"/>`;
+  s += `<ellipse cx="-8" cy="-41" rx="6" ry="3.4" fill="#fff" opacity=".3" transform="rotate(-32 -8 -41)"/>`;
+  if (off) s += `<path d="M-10,-30 q3,2.5 6,0 M4,-30 q3,2.5 6,0" stroke="#2A1D17" stroke-width="1.5" fill="none" stroke-linecap="round"/>`;
+  s += `<path d="M-4,-23 Q0,-19.6 4,-23" stroke="#1F1612" stroke-width="1.4" fill="none" stroke-linecap="round"/>`;
+  s += `<ellipse cx="-12" cy="-24" rx="3.2" ry="1.9" fill="#FF7F73" opacity=".38"/><ellipse cx="12" cy="-24" rx="3.2" ry="1.9" fill="#FF7F73" opacity=".38"/>`;
+  if (pose === 'lounge') s += `<path d="M-17,-25 Q-23,-12 -10,-9 M17,-25 Q23,-12 10,-9" stroke="${arm}" stroke-width="8" fill="none" stroke-linecap="round"/>`;
+  if (pose === 'stand') s += `<path d="M-17,-25 Q-23,-13 -15,-8" stroke="${arm}" stroke-width="8" fill="none" stroke-linecap="round"/><path d="M17,-25 Q24,-17 15,-14" stroke="${arm}" stroke-width="8" fill="none" stroke-linecap="round"/><rect x="11" y="-22" width="8" height="9" rx="2" fill="#FFF4E4" stroke="#D9C4AA" stroke-width=".8"/>`;
+  if (pose === 'desk' && a.status === 'busy') s += `<path d="M-17,-22 Q-22,-10 -12,-4 M17,-22 Q22,-10 12,-4" stroke="${arm}" stroke-width="8" fill="none" stroke-linecap="round"/>`;
+  s += accessorySVG(accessoryFor(a));
+  s += '</g>';
+  return s;
+}
+function blobEyes(a, pose) {
+  if (a.status === 'offline') return `<g fill="#8B776A" font-family="var(--font)" font-weight="900"><text class="zz" x="16" y="-52" font-size="11">z</text><text class="zz" x="23" y="-62" font-size="14" style="animation-delay:.9s">Z</text></g>`;
+  const lift = pose === 'stand' ? 10 : 0;
+  return `<g transform="translate(0,${-lift})"><g class="eyes"><ellipse cx="-7" cy="-30" rx="2.6" ry="3.5" fill="#1F1612"/><ellipse cx="7" cy="-30" rx="2.6" ry="3.5" fill="#1F1612"/><circle cx="-6.2" cy="-31.3" r=".95" fill="#fff"/><circle cx="7.8" cy="-31.3" r=".95" fill="#fff"/></g></g>`;
+}
+const bakeKey = (a, pose) => [a.color, a.status === 'offline' ? 'off' : a.status === 'busy' && pose === 'desk' ? 'type' : 'n', pose, accessoryFor(a)].join('|');
+const bakeCache = new Map();
+const BX = -38, BY = -78, BW = 76, BH = 96;   // 烘焙範圍（角色局部座標）
+function blobSVG(a, pose) {
+  const k = bakeKey(a, pose), url = bakeCache.get(k);
+  const body = url ? `<image href="${url}" x="${BX}" y="${BY}" width="${BW}" height="${BH}"/>`
+                   : `<g class="unbaked" data-k="${esc(k)}" data-pose="${pose}">${blobBody(a, pose)}</g>`;
+  return body + blobEyes(a, pose);
+}
+// 把角色連同黏土濾鏡畫成 PNG，只算一次；之後動畫只移動圖片，不重算濾鏡
+async function bakeAgents() {
+  const todo = new Map();
+  for (const a of state.agents) for (const el of document.querySelectorAll(`.agent[data-id="${CSS.escape(a.id)}"] .unbaked`)) {
+    const k = el.getAttribute('data-k'); if (!bakeCache.has(k)) todo.set(k, [a, el.getAttribute('data-pose')]);
+  }
+  const S = 3;
+  await Promise.all([...todo].map(async ([k, [a, pose]]) => {
+    const c = a.status === 'offline' ? mix(a.color, '#BDB5AE', .55) : a.color;
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${BW*S}" height="${BH*S}" viewBox="${BX} ${BY} ${BW} ${BH}"><defs>` +
+      `<radialGradient id="g" cx="36%" cy="28%" r="80%"><stop offset="0" stop-color="${shade(c,.42)}"/><stop offset=".5" stop-color="${c}"/><stop offset="1" stop-color="${shade(c,-.32)}"/></radialGradient>` +
+      clayFilter('clayC', 3.2, 4.5, 1.6, .05, .14) + `</defs><g filter="url(#clayC)">${blobBody(a, pose, 'g')}</g></svg>`;
+    try {
+      const img = new Image();
+      img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
+      await img.decode();
+      const cv = document.createElement('canvas'); cv.width = BW * S; cv.height = BH * S;
+      cv.getContext('2d').drawImage(img, 0, 0, cv.width, cv.height);
+      bakeCache.set(k, cv.toDataURL('image/png'));
+    } catch (e) { /* 失敗就維持向量版（無濾鏡） */ }
+  }));
+  document.querySelectorAll('.unbaked').forEach(el => {
+    const url = bakeCache.get(el.getAttribute('data-k')); if (!url) return;
+    const im = document.createElementNS('http://www.w3.org/2000/svg', 'image');
+    im.setAttribute('href', url); im.setAttribute('x', BX); im.setAttribute('y', BY); im.setAttribute('width', BW); im.setAttribute('height', BH);
+    el.replaceWith(im);
+  });
+}
+function agentG(a, ax, ay, pose, sc = 1) {
+  const delay = (rnd(a._i + 3) * 3).toFixed(2);
+  return `<g class="agent st-${a.status}" data-id="${esc(a.id)}" transform="translate(${f(ax)},${f(ay)}) scale(${sc})">` +
+         `<g class="anim" style="animation-delay:-${delay}s">${blobSVG(a, pose)}</g></g>`;
+}
+
+/* ================= 家具 ================= */
+function officeChair(cx, cy, c) {
+  let s = shadowAt(cx + .05, cy + .05, 26, 13);
+  s += cyl(cx, cy, 0, .07, .32, '#6B5E57');
+  s += box(cx - .45, cy - .5, .36, .9, .16, .72, c);           // 椅背
+  s += box(cx - .42, cy - .36, .3, .84, .74, .12, shade(c, .08)); // 椅墊
+  return s;
+}
+function desk(dk, owner, busy) {
+  const {x, y, w, d} = dk, top = .74;
+  let s = boxShadow(x, y, w, d);
+  s += box(x + .06, y + .1, 0, .13, d - .2, top, '#D8B58C');
+  s += box(x + w - .64, y + .07, 0, .58, d - .14, top, '#E4C49B');
+  s += `<g transform="${M.yFace(y + d - .07)}">`;
+  for (let k = 0; k < 2; k++) {
+    s += `<rect x="${f(x+w-.6)}" y="${f(-top+.08+k*.33)}" width=".5" height=".27" rx=".05" fill="#EDD3AE" stroke="#C9A57C" stroke-width="1" vector-effect="non-scaling-stroke"/>`;
+    s += `<rect x="${f(x+w-.4)}" y="${f(-top+.19+k*.33)}" width=".1" height=".04" rx=".02" fill="#9C7650"/>`;
+  }
+  s += `</g>`;
+  s += box(x, y, top, w, d, .09, '#EBCFA8', {top: '#F2DCBA'});
+  const tz = top + .09;
+  // 紙張與書
+  s += `<g transform="${M.floor(tz)}"><rect x="${f(x+.18)}" y="${f(y+.58)}" width=".42" height=".34" rx=".03" fill="#FFFDF7" stroke="#E2D3BE" stroke-width=".8" vector-effect="non-scaling-stroke" transform="rotate(-6 ${f(x+.4)} ${f(y+.75)})"/>` +
+       `<rect x="${f(x+.8)}" y="${f(y+.28)}" width=".62" height=".24" rx=".05" fill="#5E5A63"/><rect x="${f(x+.84)}" y="${f(y+.31)}" width=".54" height=".18" rx=".03" fill="#8E8A94"/></g>`;
+  // 螢幕
+  if (busy) { const [gx, gy] = P(x + .55, y + .1, tz + .5); s += `<ellipse class="glow" cx="${f(gx+6)}" cy="${f(gy)}" rx="44" ry="30" fill="url(#screenGlow)"/>`; }
+  s += box(x + .52, y + .3, tz, .12, .1, .2, '#55505A', {sw: 1.5});
+  s += box(x + .18, y + .22, tz + .18, .78, .1, .52, busy ? '#4D5566' : '#5A5560', {sw: 2});
+  if (busy) s += `<polyline points="${pts([P(x+.18,y+.22,tz+.7), P(x+.96,y+.22,tz+.7)])}" stroke="#9FE3FF" stroke-width="1.6" opacity=".9"/>`;
+  s += mug(x + 1.62, y + .7, tz, owner && owner._i % 2 ? '#F7E3C8' : '#FFF4E4');
+  if (owner && owner._i % 3 === 0) s += succulent(x + 1.72, y + .28, tz);
+  else s += cyl(x + 1.72, y + .3, tz, .09, .2, '#7FA6C9') + `<path d="M${f(P(x+1.7,y+.3,tz+.2)[0])},${f(P(x+1.7,y+.3,tz+.2)[1])} l-2,-9 M${f(P(x+1.74,y+.3,tz+.2)[0])},${f(P(x+1.74,y+.3,tz+.2)[1])} l3,-8" stroke="#E07A4F" stroke-width="1.6" stroke-linecap="round"/>`;
+  return s;
+}
+function bookRow(face, u0, u1, w1, rowH, seed) {
+  // 在面局部座標 (u 向右, w 向下) 畫一排書，w1 = 書架板上緣
+  const cols = ['#D9645A','#5B8FD6','#7DB46C','#F0BE4A','#9A7BD0','#E8834E','#4DB6AC','#E59AAA','#C99A6C','#3F6E8C'];
+  let s = '', u = u0 + .04, i = 0;
+  while (u < u1 - .1) {
+    const bw = .1 + rnd(seed + i) * .09, bh = rowH * (.6 + rnd(seed * 3 + i) * .32);
+    if (rnd(seed * 5 + i) > .86) { u += .14; i++; continue; }
+    const c = cols[Math.floor(rnd(seed * 11 + i) * cols.length)];
+    s += `<rect x="${f(u)}" y="${f(w1-bh)}" width="${f(bw)}" height="${f(bh)}" rx=".02" fill="${c}"/><rect x="${f(u+.02)}" y="${f(w1-bh*.7)}" width="${f(bw-.04)}" height=".04" fill="rgba(255,255,255,.45)"/>`;
+    u += bw + .012; i++;
+  }
+  return s;
+}
+function shelfY(x0, w, h, seed, y0 = 0, d = .55) {         // 靠右後牆（正面朝 +y）
+  let s = boxShadow(x0, y0, w, d) + box(x0, y0, 0, w, d, h, '#A8644A');
+  const levels = Math.max(1, Math.round(h / .72));
+  const lh = (h - .12) / levels;
+  s += `<g transform="${M.yFace(y0 + d)}">`;
+  for (let k = 0; k < levels; k++) {
+    const wt = -h + .08 + k * lh, wb = wt + lh - .06;
+    s += `<rect x="${f(x0+.07)}" y="${f(wt)}" width="${f(w-.14)}" height="${f(lh-.06)}" rx=".03" fill="#6E3F2E"/>`;
+    s += bookRow('y', x0 + .07, x0 + w - .07, wb, lh - .1, seed * 17 + k);
+  }
+  s += `</g>`;
+  return s;
+}
+function shelfX(y0, dd, h, seed) {                           // 靠左後牆（正面朝 +x）
+  let s = boxShadow(0, y0, .55, dd) + box(0, y0, 0, .55, dd, h, '#A8644A');
+  const levels = Math.max(1, Math.round(h / .72)), lh = (h - .12) / levels;
+  s += `<g transform="${M.xFace(.55)}">`;
+  for (let k = 0; k < levels; k++) {
+    const wt = -h + .08 + k * lh, wb = wt + lh - .06;
+    s += `<rect x="${f(-(y0+dd)+.07)}" y="${f(wt)}" width="${f(dd-.14)}" height="${f(lh-.06)}" rx=".03" fill="#6E3F2E"/>`;
+    s += bookRow('x', -(y0 + dd) + .07, -y0 - .07, wb, lh - .1, seed * 23 + k);
+  }
+  s += `</g>`;
+  return s;
+}
+function beanBag(x, y, c, a) {
+  const [X, Y] = P(x, y, 0), g = clayGrad(c), K = 1.3, cx = 0, cy = 0;
+  let s = shadowAt(x + .1, y + .1, 52, 23) + `<g transform="translate(${f(X)},${f(Y)}) scale(${K})">`;
+  s += `<g filter="url(#clayC)"><path d="M${f(cx-31)},${f(cy-2)} C${f(cx-36)},${f(cy-30)} ${f(cx-16)},${f(cy-44)} ${f(cx)},${f(cy-42)} C${f(cx+18)},${f(cy-44)} ${f(cx+37)},${f(cy-28)} ${f(cx+31)},${f(cy-2)} C${f(cx+18)},${f(cy+9)} ${f(cx-18)},${f(cy+9)} ${f(cx-31)},${f(cy-2)}Z" fill="url(#${g})"/>`;
+  s += `<path d="M${f(cx-12)},${f(cy-36)} q6,6 2,14" stroke="${shade(c,-.18)}" stroke-width="1.4" fill="none" opacity=".6"/></g>`;
+  let ch = '';
+  if (a) {
+    ch = agentG(a, cx, cy - 6, 'lounge', 1);
+  }
+  const lip = `<ellipse cx="${f(cx)}" cy="${f(cy-3)}" rx="30" ry="11" fill="url(#${g})" filter="url(#clayC)"/>`;
+  const legs = a ? `<g filter="url(#clayC)"><ellipse cx="${f(cx-8)}" cy="${f(cy-1)}" rx="6.5" ry="4.6" fill="url(#${clayGrad(a.color)})" class="agentleg" data-id="${esc(a.id)}"/><ellipse cx="${f(cx+8)}" cy="${f(cy-1)}" rx="6.5" ry="4.6" fill="url(#${clayGrad(a.color)})" data-id="${esc(a.id)}"/></g>` : '';
+  return s + ch + lip + legs + '</g>';
+}
+function armchair(cx, cy, c, side) {
+  let s = shadowAt(cx + .05, cy + .05, 36, 18);
+  if (side === 'back') s += box(cx - .55, cy - .6, 0, 1.1, .22, 1.05, c);
+  else s += box(cx - .65, cy - .55, 0, .22, 1.1, 1.05, c);
+  s += box(cx - .5, cy - .42, 0, 1.0, .84, .42, shade(c, .06));
+  return s;
+}
+
+// 黏土材質濾鏡：手捏邊緣（位移）+ 鼓起的邊緣（模糊高度圖打光）+ 指紋壓痕（細噪點）
+function clayFilter(id, blur, surf, warp, warpFreq, bump) {
+  return `<filter id="${id}" x="-8%" y="-8%" width="116%" height="116%" color-interpolation-filters="sRGB">
+    <feTurbulence type="fractalNoise" baseFrequency="${warpFreq}" numOctaves="2" seed="7" result="w"/>
+    <feDisplacementMap in="SourceGraphic" in2="w" scale="${warp}" xChannelSelector="R" yChannelSelector="G" result="src"/>
+    <feGaussianBlur in="src" stdDeviation="${blur}" result="b"/>
+    <feTurbulence type="fractalNoise" baseFrequency=".75" numOctaves="2" seed="3" result="fine"/>
+    <feComposite in="b" in2="fine" operator="arithmetic" k2="1" k3="${bump}" result="h"/>
+    <feDiffuseLighting in="h" surfaceScale="${surf}" diffuseConstant="1.22" lighting-color="#fff" result="d"><feDistantLight azimuth="225" elevation="52"/></feDiffuseLighting>
+    <feSpecularLighting in="h" surfaceScale="${surf}" specularConstant=".32" specularExponent="14" lighting-color="#FFF6E8" result="sp"><feDistantLight azimuth="225" elevation="48"/></feSpecularLighting>
+    <feComposite in="src" in2="d" operator="arithmetic" k1="1" result="lit"/>
+    <feComposite in="sp" in2="src" operator="in" result="sp2"/>
+    <feComposite in="lit" in2="sp2" operator="arithmetic" k2="1" k3=".55" result="all"/>
+    <feComposite in="all" in2="src" operator="in"/>
+  </filter>`;
+}
+
+/* ================= 版面配置 ================= */
+let W = 27, D = 16, H = 2.8;
+function buildLayout(agents) {
+  const groups = [...GROUP_ORDER.filter(g => agents.some(a => a.group === g)),
+                  ...[...new Set(agents.map(a => a.group))].filter(g => !GROUP_ORDER.includes(g))];
+  let slot = 0;
+  const desks = [];
+  for (const g of groups) {
+    if (slot % 3) slot += 3 - slot % 3;
+    for (const a of agents.filter(a => a.group === g)) {
+      const col = slot % 6, row = Math.floor(slot / 6);
+      a.desk = {x: 1.05 + col * 2.6, y: 2.4 + row * 4.0, w: 1.9, d: 1.1, slot, group: g};
+      desks.push(a); slot++;
+    }
+  }
+  const rows = Math.ceil(slot / 6);
+  D = Math.max(16, Math.ceil(2.4 + (rows - 1) * 4.0 + 1.1 + 4.6));
+  // 交誼區座位
+  const lounge = [
+    {t:'bag', x:19.8, y:2.85}, {t:'bag', x:21.4, y:1.3}, {t:'bag', x:24.0, y:1.7},
+    {t:'bag', x:20.2, y:5.45}, {t:'bag', x:24.05, y:5.55},
+    {t:'meet', x:21.1, y:10.4, side:'back'}, {t:'meet', x:23.2, y:10.4, side:'back'},
+    {t:'meet', x:19.55, y:11.7, side:'left'},
+    {t:'stand', x:23.6, y:14.6}, {t:'stand', x:25.3, y:14.0}
+  ];
+  lounge.forEach(s => s.agent = null);
+  // 閒置者：越久沒活動的越先去交誼區；剛下工的留在座位
+  const idle = agents.filter(a => a.status === 'idle')
+    .sort((a, b) => (Date.parse(a.lastActiveAt) || 0) - (Date.parse(b.lastActiveAt) || 0));
+  idle.forEach((a, i) => { if (i < lounge.length) { lounge[i].agent = a; a.where = 'lounge'; a.spot = lounge[i]; } else a.where = 'desk'; });
+  agents.forEach(a => { if (a.status !== 'idle') a.where = 'desk'; });
+  return {groups, desks, lounge, rows};
+}
+
+/* ================= 繪製整個場景 ================= */
+let state = {data: null, agents: [], labels: true, demo: false, sel: null, fromFallback: false};
+const pos = {};   // id -> 頭頂/標籤/地面位置
+function render() {
+  const agents = state.agents;
+  defsExtra = new Map();
+  const L = buildLayout(agents);
+  OX = (D + .7) * HX + 40;
+  OY = .7 * HY + H * ZH + 46;
+  VW = (W + D + 1.4) * HX + 80;
+  VH = (W + D + .7) * HY + .6 * ZH + OY + 40;
+  for (const k in pos) delete pos[k];
+
+  let base = '', floor = '', walls = '', ents = [], front = '', light = '', labels = '';
+
+  /* 底座 + 地板 */
+  base += box(-.35, -.35, -.6, W + .7, D + .7, .6, '#B07A55', {top: '#B07A55'});
+  floor += `<polygon points="${pts([P(0,0),P(W,0),P(W,D),P(0,D)])}" fill="#C39066"/>`;
+  floor += `<g filter="url(#clayT)"><g transform="${M.floor(0)}">`;
+  for (let i = 0; i < W; i++) for (let j = 0; j < D; j++) {
+    const c = mix('#E5BE95', '#D6A87E', rnd(i * 31 + j * 7));
+    floor += `<rect x="${i+.06}" y="${j+.06}" width=".88" height=".88" rx=".16" fill="${c}"/>`;
+  }
+  floor += `</g></g><g transform="${M.floor(0)}">`;
+  // 團隊地墊
+  for (const g of L.groups) {
+    const ds = agents.filter(a => a.desk && a.desk.group === g).map(a => a.desk);
+    const rowsOf = [...new Set(ds.map(d => d.y))];
+    for (const ry of rowsOf) {
+      const r = ds.filter(d => d.y === ry);
+      const x0 = Math.min(...r.map(d => d.x)) - .3, x1 = Math.max(...r.map(d => d.x + d.w)) + .3;
+      const gc = (GROUPS[g] || OTHER);
+      floor += `<rect x="${f(x0)}" y="${f(ry-1.35)}" width="${f(x1-x0)}" height="${f(2.85)}" rx=".35" fill="${gc.mat}" opacity=".55"/>`;
+      floor += `<rect x="${f(x0+.1)}" y="${f(ry-1.25)}" width="${f(x1-x0-.2)}" height="2.65" rx=".3" fill="none" stroke="#fff" stroke-opacity=".55" stroke-width="1.5" stroke-dasharray="5 5" vector-effect="non-scaling-stroke"/>`;
+      floor += `<text x="${f(x0+.25)}" y="${f(ry+1.35)}" font-size=".34" font-weight="900" fill="${shade(gc.chair,-.25)}" opacity=".75" font-family="Noto Sans TC,sans-serif">${esc(gc.name)}</text>`;
+    }
+  }
+  // 圓地毯
+  floor += `</g><g filter="url(#clayS)"><g transform="${M.floor(0)}"><circle cx="22.1" cy="3.6" r="3.05" fill="#C28A66"/><circle cx="22.1" cy="3.6" r="2.8" fill="#D29C78"/><circle cx="22.1" cy="3.6" r="2.5" fill="none" stroke="#B87A57" stroke-width="2" stroke-dasharray="3 6" vector-effect="non-scaling-stroke"/></g></g><g transform="${M.floor(0)}">`;
+  // 窗光
+  floor += `<polygon points="19.1,.05 24.8,.05 25.9,4.8 20.2,4.8" fill="url(#winlight)"/>`;
+  floor += `</g>`;
+
+  /* 牆 */
+  walls += box(-.35, -.35, 0, W + .35, .35, H, '#EAD2BA', {left: '#F3E0CB', right: '#C98A6B', top: '#B86B54', noAo: true});
+  walls += `<g transform="${M.yFace(0)}"><rect x="0" y="-.6" width="${W}" height=".6" fill="#E6C6A6"/><rect x="0" y="-.14" width="${W}" height=".14" fill="#C98A6B"/></g>`;
+  walls += box(-.35, 0, 0, .35, D, H, '#EAD2BA', {right: '#E9CFB4', left: '#C98A6B', top: '#B86B54', noAo: true});
+  walls += `<g transform="${M.xFace(0)}"><rect x="${-D}" y="-.6" width="${D}" height=".6" fill="#DFBD9C"/><rect x="${-D}" y="-.14" width="${D}" height=".14" fill="#C08163"/></g>`;
+  // 大窗（右牆）
+  walls += `<g transform="${M.yFace(0)}">
+    <rect x="18.95" y="-2.55" width="5.6" height="1.75" rx=".12" fill="#F7EBDD" stroke="#D9B996" stroke-width="2" vector-effect="non-scaling-stroke"/>
+    <g clip-path="url(#winclip)"><rect x="19.1" y="-2.43" width="5.3" height="1.37" fill="url(#sky)"/>
+      <ellipse cx="20.6" cy="-1.05" rx="4.8" ry=".42" fill="#A9C98F"/><ellipse cx="23.4" cy="-1.0" rx="5.0" ry=".5" fill="#8DB57A"/>
+      <ellipse cx="20.2" cy="-2.1" rx=".45" ry=".13" fill="#fff" opacity=".9"/><ellipse cx="20.55" cy="-2.15" rx=".3" ry=".11" fill="#fff" opacity=".9"/>
+      <ellipse cx="23.2" cy="-1.9" rx=".5" ry=".13" fill="#fff" opacity=".85"/></g>
+    <rect x="21.7" y="-2.45" width=".09" height="1.4" fill="#F7EBDD"/><rect x="19.1" y="-1.8" width="5.3" height=".07" fill="#F7EBDD"/>
+    <rect x="18.8" y="-.98" width="5.9" height=".12" rx=".04" fill="#D9B996"/>
+    <!-- 招牌 -->
+    <rect x="4.4" y="-2.62" width="5.2" height=".58" rx=".14" fill="#B86B54"/><rect x="4.48" y="-2.56" width="5.04" height=".46" rx=".11" fill="none" stroke="#F3DCC2" stroke-width="1.2" stroke-dasharray="3 3" vector-effect="non-scaling-stroke"/>
+    <text x="7" y="-2.21" font-size=".34" font-weight="900" fill="#FFF3E2" text-anchor="middle" font-family="Noto Sans TC,sans-serif">ODIN 數位辦公室</text>
+    <!-- 時鐘 -->
+    <circle cx="16.9" cy="-2.15" r=".36" fill="#FFF8EE" stroke="#B86B54" stroke-width="3" vector-effect="non-scaling-stroke"/>
+    <path id="clockH" d="M16.9,-2.15 L16.9,-2.38" stroke="#4A3B32" stroke-width="2" stroke-linecap="round" vector-effect="non-scaling-stroke"/>
+    <!-- 小畫框 -->
+    <rect x="13.55" y="-2.55" width=".75" height=".55" rx=".05" fill="#FFF8EE" stroke="#C98A6B" stroke-width="2" vector-effect="non-scaling-stroke"/><path d="M13.65,-2.08 L13.9,-2.35 L14.05,-2.2 L14.2,-2.42" stroke="#7DB46C" stroke-width="2" fill="none" vector-effect="non-scaling-stroke"/>
+  </g>`;
+  // 左牆：白板 + 畫框
+  walls += `<g transform="${M.xFace(0)}">
+    <rect x="-3.9" y="-2.45" width="3.1" height="1.35" rx=".08" fill="#FFFDF8" stroke="#BFA88E" stroke-width="2.5" vector-effect="non-scaling-stroke"/>
+    <text x="-3.7" y="-2.14" font-size=".2" font-weight="900" fill="#5B8FD6" font-family="Noto Sans TC,sans-serif">本週重點</text>
+    <polyline points="-3.65,-1.3 -3.25,-1.55 -2.9,-1.45 -2.5,-1.85 -2.15,-1.7" fill="none" stroke="#E0703F" stroke-width="2.4" stroke-linecap="round" vector-effect="non-scaling-stroke"/>
+    <rect x="-1.85" y="-1.95" width=".18" height=".65" fill="#7DB46C"/><rect x="-1.6" y="-1.7" width=".18" height=".4" fill="#F0BE4A"/><rect x="-1.35" y="-2.05" width=".18" height=".75" fill="#E59AAA"/>
+    <rect x="-3.9" y="-1.12" width="3.1" height=".06" fill="#BFA88E"/>
+    <rect x="-8.9" y="-2.35" width=".9" height=".7" rx=".05" fill="#FFF8EE" stroke="#C98A6B" stroke-width="2" vector-effect="non-scaling-stroke"/><circle cx="-8.45" cy="-2.05" r=".18" fill="#F0BE4A"/><path d="M-8.85,-1.72 L-8.6,-1.95 L-8.4,-1.8 L-8.1,-2.0 L-8.05,-1.72Z" fill="#7DB46C"/>
+  </g>`;
+
+  /* 靠牆家具（深度排序前，放在最後面） */
+  const add = (key, svg) => ents.push({key, svg});
+  add(.4, shelfY(1.0, 2.5, 2.2, 1));
+  add(.5, shelfY(10.6, 2.5, 2.2, 2));
+  add(.6, shelfX(4.7, 2.5, 2.2, 3));
+  add(.7, shelfX(9.9, 2.5, 1.5, 4));
+  add(18.8, plant(18.0, .8, 1.25, '#C77B5B', 5));
+  add(26.8, plant(25.9, .9, 1.1, '#D9A06B', 6));
+  // 落地燈
+  add(25, (() => {
+    const lx = 25.9, ly = 4.0; const [bx, by] = P(lx, ly, 0), [, ty] = P(lx, ly, 1.95);
+    return shadowAt(lx, ly, 18, 9) + cyl(lx, ly, 0, .2, .05, '#6B5A4E') +
+      `<path d="M${f(bx)},${f(by-2)} L${f(bx)},${f(ty+8)}" stroke="#6B5A4E" stroke-width="3"/>` +
+      `<path d="M${f(bx-11)},${f(ty)} L${f(bx+11)},${f(ty)} L${f(bx+17)},${f(ty+18)} L${f(bx-17)},${f(ty+18)}Z" fill="#F7DDB0" stroke="#E8C48C" stroke-width="2" stroke-linejoin="round"/>`;
+  })());
+  add(33.9, plant(25.9, 8.0, 1.0, '#B9D2C4', 7));
+  add(16.1, plant(.85, 15.2, 1.15, '#C77B5B', 8));
+  add(32.6, plant(17.6, 15.0, 1.0, '#E6C38F', 9));
+  // 前方矮書櫃
+  add(6.3 + 1.3 + 14.4 + .3, shelfY(6.3, 2.6, 1.3, 5, 14.4, .6) + succulent(6.7, 14.7, 1.3) + mug(8.5, 14.75, 1.3, '#E59AAA'));
+  // 咖啡桌
+  add(22.1 + 3.6, shadowAt(22.2, 3.7, 38, 19) + cyl(22.1, 3.6, 0, .62, .38, '#B98A62') + mug(21.95, 3.45, .38) + mug(22.3, 3.75, .38, '#F7E3C8'));
+  // 會議桌
+  add(22.15 + 11.7, (() => {
+    const x = 20.15, y = 11.0, w = 4.0, d = 1.4, t = .62;
+    let s = boxShadow(x, y, w, d);
+    for (const [lx, ly] of [[x+.12,y+.12],[x+w-.27,y+.12],[x+.12,y+d-.27],[x+w-.27,y+d-.27]]) s += box(lx, ly, 0, .15, .15, t, '#9C7050', {sw: 1.5});
+    s += box(x, y, t, w, d, .12, '#C49568', {top: '#D6A97A'});
+    s += `<g transform="${M.floor(t + .12)}"><rect x="${x+.9}" y="${y+.3}" width="1.5" height=".85" rx=".05" fill="#FFFDF8" stroke="#E2D3BE" stroke-width="1" vector-effect="non-scaling-stroke"/>
+      <circle cx="${x+1.25}" cy="${y+.72}" r=".26" fill="#5B8FD6"/><path d="M${x+1.25},${y+.72} L${x+1.25},${y+.46} A.26 .26 0 0 1 ${x+1.49},${y+.8}Z" fill="#F0BE4A"/>
+      <rect x="${x+1.7}" y="${y+.85}" width=".1" height=".2" fill="#F0BE4A"/><rect x="${x+1.85}" y="${y+.72}" width=".1" height=".33" fill="#E8834E"/><rect x="${x+2}" y="${y+.6}" width=".1" height=".45" fill="#7DB46C"/></g>`;
+    s += mug(x + .45, y + .5, t + .12) + mug(x + 2.85, y + 1.0, t + .12, '#E59AAA');
+    return s;
+  })());
+  // 飲水機
+  add(26.15 + 12.0, (() => {
+    const x = 25.85, y = 11.7;
+    let s = boxShadow(x, y, .6, .6) + box(x, y, 0, .6, .6, 1.05, '#ECE6DE');
+    const [bx, by] = P(x + .3, y + .3, 1.05);
+    s += `<rect x="${f(bx-13)}" y="${f(by-34)}" width="26" height="34" rx="10" fill="url(#water)"/><ellipse cx="${f(bx)}" cy="${f(by-32)}" rx="11" ry="4" fill="#B9DDF6"/><rect x="${f(bx-6)}" y="${f(by-24)}" width="4" height="14" rx="2" fill="#fff" opacity=".5"/>`;
+    const [sx, sy] = P(x + .3, y + .6, .7);
+    s += `<rect x="${f(sx-4)}" y="${f(sy-3)}" width="8" height="5" rx="1.5" fill="#5B8FD6"/>`;
+    return s;
+  })());
+
+  /* 書桌與座位 */
+  for (const a of L.desks) {
+    const dk = a.desk, gc = GROUPS[dk.group] || OTHER;
+    const atDesk = a.where === 'desk';
+    const cx = dk.x + 1.3, cy = dk.y - (atDesk ? .62 : .28);
+    let chair = officeChair(cx, cy, gc.chair);
+    if (atDesk) {
+      const [ax, ay] = P(cx, cy, .45);
+      chair += agentG(a, ax, ay, 'desk', 1.3);
+      pos[a.id] = {hx: ax, hy: ay - 70, fx: P(cx, cy, 0)[0], fy: P(cx, cy, 0)[1], lx: ax, ly: ay + 12};
+    }
+    add(cx + cy, chair);
+    add(dk.x + dk.w / 2 + dk.y + dk.d / 2, `<g class="deskhit" data-id="${esc(a.id)}">${desk(dk, a, atDesk && a.status === 'busy')}</g>`);
+    // 名牌：桌子前緣
+    if (!atDesk) pos[a.id] = {};
+  }
+  /* 交誼區 */
+  let bagI = 0;
+  for (const s of L.lounge) {
+    const a = s.agent;
+    if (s.t === 'bag') {
+      add(s.x + s.y, beanBag(s.x, s.y, BAG_COLORS[bagI++ % BAG_COLORS.length], a));
+      if (a) { const [cx, cy] = P(s.x, s.y, 0); pos[a.id] = Object.assign(pos[a.id], {hx: cx, hy: cy - 76, fx: cx, fy: cy, lx: cx, ly: cy + 22}); }
+    } else if (s.t === 'meet') {
+      let sv = armchair(s.x, s.y, '#5E86C2', s.side);
+      if (a) { const [ax, ay] = P(s.x, s.y, .42); sv += agentG(a, ax, ay, 'desk', 1.3); const [fx, fy] = P(s.x, s.y, 0); pos[a.id] = Object.assign(pos[a.id], {hx: ax, hy: ay - 68, fx, fy, lx: ax, ly: ay + 4}); }
+      add(s.x + s.y, sv);
+    } else if (s.t === 'stand' && a) {
+      const [ax, ay] = P(s.x, s.y, 0);
+      add(s.x + s.y, shadowAt(s.x, s.y, 26, 13) + agentG(a, ax, ay, 'stand', 1.3));
+      pos[a.id] = Object.assign(pos[a.id], {hx: ax, hy: ay - 84, fx: ax, fy: ay, lx: ax, ly: ay + 16});
+    }
+  }
+  // 會議桌座位名牌在頭上，避免被桌子擋住 → 名牌改放在頭頂上方
+  ents.sort((a, b) => a.key - b.key);
+
+  /* 前方矮牆 */
+  front += box(W, 0, 0, .35, D, .42, '#E3C3A2', {top: '#B86B54', right: '#C98A6B'});
+  front += box(0, D, 0, W + .35, .35, .42, '#E3C3A2', {top: '#B86B54', right: '#C98A6B'});
+
+  /* 燈光 */
+  const [lpx, lpy] = P(25.9, 4.0, 1.75);
+  const [wx, wy] = P(21.8, 0, 1.8);
+  light += `<ellipse cx="${f(wx)}" cy="${f(wy+90)}" rx="330" ry="220" fill="url(#warm)" style="mix-blend-mode:soft-light" pointer-events="none"/>`;
+  light += `<ellipse cx="${f(lpx)}" cy="${f(lpy+10)}" rx="120" ry="80" fill="url(#lamp)" style="mix-blend-mode:screen" pointer-events="none"/>`;
+  light += `<rect x="0" y="0" width="${f(VW)}" height="${f(VH)}" fill="url(#vig)" pointer-events="none"/>`;
+
+  /* 名牌 */
+  for (const a of agents) {
+    const p = pos[a.id]; if (!p || p.lx == null) continue;
+    const fs = 11, tw = textW(a.name, fs) + 24, h = 19;
+    const lx = p.lx, ly = p.ly;
+    labels += `<g class="label" data-id="${esc(a.id)}" style="cursor:pointer"><rect x="${f(lx-tw/2)}" y="${f(ly-h/2)}" width="${f(tw)}" height="${h}" rx="9.5" fill="rgba(255,251,244,.94)" stroke="rgba(110,70,45,.18)"/>` +
+      `<circle cx="${f(lx-tw/2+10)}" cy="${f(ly)}" r="3.6" fill="var(--${a.status === 'offline' ? 'off' : a.status})"/>` +
+      `<text x="${f(lx-tw/2+17)}" y="${f(ly+3.9)}" font-size="${fs}" font-weight="700" fill="#4A3B32">${esc(a.name)}</text></g>`;
+  }
+
+  const defs = `<defs>
+    <linearGradient id="sheen" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".32"/><stop offset=".7" stop-color="#fff" stop-opacity="0"/></linearGradient>
+    <linearGradient id="ao" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3C1E0F" stop-opacity="0"/><stop offset="1" stop-color="#3C1E0F" stop-opacity=".16"/></linearGradient>
+    <radialGradient id="shad"><stop offset="0" stop-color="#5A3218" stop-opacity=".32"/><stop offset=".6" stop-color="#5A3218" stop-opacity=".12"/><stop offset="1" stop-color="#5A3218" stop-opacity="0"/></radialGradient>
+    <linearGradient id="leaf" x1="0" y1="1" x2="0" y2="0"><stop offset="0" stop-color="#4F8A4A"/><stop offset="1" stop-color="#9CCB83"/></linearGradient>
+    <linearGradient id="leafD" x1="0" y1="1" x2="0" y2="0"><stop offset="0" stop-color="#3E6E3B"/><stop offset="1" stop-color="#76A866"/></linearGradient>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#A9D4EE"/><stop offset="1" stop-color="#F8E6C4"/></linearGradient>
+    <linearGradient id="winlight" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FFF3D6" stop-opacity=".55"/><stop offset="1" stop-color="#FFF3D6" stop-opacity="0"/></linearGradient>
+    <linearGradient id="water" x1="0" x2="1"><stop offset="0" stop-color="#9ACFF2"/><stop offset=".5" stop-color="#6FB1E4"/><stop offset="1" stop-color="#4E8FC6"/></linearGradient>
+    <radialGradient id="screenGlow"><stop offset="0" stop-color="#9FE3FF" stop-opacity=".75"/><stop offset="1" stop-color="#9FE3FF" stop-opacity="0"/></radialGradient>
+    <radialGradient id="warm"><stop offset="0" stop-color="#FFE2B0" stop-opacity=".9"/><stop offset="1" stop-color="#FFE2B0" stop-opacity="0"/></radialGradient>
+    <radialGradient id="lamp"><stop offset="0" stop-color="#FFD58F" stop-opacity=".75"/><stop offset="1" stop-color="#FFD58F" stop-opacity="0"/></radialGradient>
+    <radialGradient id="vig" cx="50%" cy="48%" r="70%"><stop offset=".6" stop-color="#5A3218" stop-opacity="0"/><stop offset="1" stop-color="#5A3218" stop-opacity=".14"/></radialGradient>
+    ${clayFilter('clay', 2.2, 3, 1.6, .045, .07)}
+    ${clayFilter('clayC', 3.2, 4.5, 1.6, .05, .12)}
+    ${clayFilter('clayS', 1.3, 2.2, 1, .07, .06)}
+    ${clayFilter('clayT', 2.4, 1.9, 1.8, .04, .07)}
+    <clipPath id="winclip" clipPathUnits="userSpaceOnUse"><rect x="19.1" y="-2.43" width="5.3" height="1.37"/></clipPath>
+    ${[...defsExtra.values()].join('')}
+  </defs>`;
+
+  const svg = document.getElementById('office');
+  svg.setAttribute('viewBox', `0 0 ${f(VW)} ${f(VH)}`);
+  svg.innerHTML = defs + base + floor + walls + ents.map(e => e.svg).join('') + front + light +
+    `<g id="selLayer"></g><g id="labels" class="${state.labels ? '' : 'hide'}">${labels}</g><g id="bubbles"></g>`;
+  tickClock();
+  drawSel();
+  shuffleBubbles(true);
+  bakeAgents();
+}
+
+/* ================= 聊天泡泡 ================= */
+let lastBubbleIds = new Set();
+function shuffleBubbles() {
+  const layer = document.getElementById('bubbles'); if (!layer) return;
+  const chatter = (state.data && state.data.chatter) || [];
+  const busy = state.agents.filter(a => a.status === 'busy');
+  const others = state.agents.filter(a => a.status !== 'busy').sort(() => Math.random() - .5)
+    .sort((a, b) => (lastBubbleIds.has(a.id) ? 1 : 0) - (lastBubbleIds.has(b.id) ? 1 : 0));
+  const order = [...busy, ...others];
+  const placed = [], out = [], used = new Set();
+  if (state.labels) document.querySelectorAll('#labels rect').forEach(r => placed.push({x:+r.getAttribute('x'), y:+r.getAttribute('y'), w:+r.getAttribute('width'), h:+r.getAttribute('height')}));
+  const max = Math.max(busy.length, 7);
+  for (const a of order) {
+    if (out.length >= max) break;
+    const p = pos[a.id]; if (!p || p.hx == null) continue;
+    let txt, kind = a.status;
+    if (a.status === 'busy') txt = '⌨ ' + (a.activity || '專心工作中');
+    else if (a.status === 'offline') continue;
+    else { const pool = [...(a.bubbles || []), ...(a.bubbles || []), ...chatter]; txt = pool[Math.floor(Math.random() * pool.length)] || '…'; }
+    const fs = 13, bw = textW(txt, fs) + 22, bh = 27;
+    const cands = [[p.hx - 14, p.hy - bh - 10, 0], [p.hx - bw + 14, p.hy - bh - 10, 1], [p.hx - 14, p.hy - bh - 34, 0], [p.hx - bw + 14, p.hy - bh - 34, 1]];
+    let ok = null;
+    for (const [bx, by, side] of cands) {
+      const r = {x: bx, y: by, w: bw, h: bh + 8};
+      if (bx < 4 || bx + bw > VW - 4 || by < 4) continue;
+      if (placed.some(q => !(r.x + r.w < q.x || q.x + q.w < r.x || r.y + r.h < q.y || q.y + q.h < r.y))) continue;
+      ok = {bx, by, side, r}; break;
+    }
+    if (!ok) continue;
+    placed.push(ok.r); used.add(a.id);
+    const {bx, by, side} = ok;
+    const tx = side ? bx + bw - 16 : bx + 16;
+    const stroke = kind === 'busy' ? '#E0703F' : 'rgba(110,70,45,.2)';
+    out.push(`<g class="bubble" data-id="${esc(a.id)}" style="cursor:pointer;animation-delay:${(out.length*.07).toFixed(2)}s">
+      <rect x="${f(bx+1)}" y="${f(by+3)}" width="${f(bw)}" height="${bh}" rx="13.5" fill="rgba(90,55,30,.13)"/>
+      <path d="M${f(tx-5)},${f(by+bh-2)} L${f(side ? tx+4 : tx-4)},${f(by+bh+9)} L${f(tx+6)},${f(by+bh-2)}Z" fill="#FFFDF8" stroke="${stroke}" stroke-width="1.2" stroke-linejoin="round"/>
+      <rect x="${f(bx)}" y="${f(by)}" width="${f(bw)}" height="${bh}" rx="13.5" fill="#FFFDF8" stroke="${stroke}" stroke-width="1.2"/>
+      <rect x="${f(tx-6)}" y="${f(by+bh-3)}" width="12" height="3" fill="#FFFDF8"/>
+      <text x="${f(bx+11)}" y="${f(by+18)}" font-size="${fs}" font-weight="700" fill="#4A3B32">${esc(txt)}</text></g>`);
+  }
+  lastBubbleIds = used;
+  layer.innerHTML = out.join('');
+}
+
+/* ================= 選取 / 面板 ================= */
+function drawSel() {
+  const layer = document.getElementById('selLayer'); if (!layer) return;
+  document.querySelectorAll('.agent.sel').forEach(e => e.classList.remove('sel'));
+  if (!state.sel || !pos[state.sel]) { layer.innerHTML = ''; return; }
+  const p = pos[state.sel];
+  const fx = p.fx, fy = p.fy;
+  layer.innerHTML = `<ellipse class="selring" cx="${f(fx)}" cy="${f(fy)}" rx="34" ry="17" fill="none" stroke="#FFF6E6" stroke-width="3"/>`;
+  document.querySelectorAll(`.agent[data-id="${CSS.escape(state.sel)}"]`).forEach(e => e.classList.add('sel'));
+}
+function rel(t) {
+  const ms = Date.now() - Date.parse(t); if (!isFinite(ms)) return '—';
+  const m = Math.round(ms / 60000);
+  if (m < 1) return '剛剛'; if (m < 60) return m + ' 分鐘前';
+  const h = Math.floor(m / 60); if (h < 24) return h + ' 小時前';
+  return Math.floor(h / 24) + ' 天前';
+}
+const fmt = t => { const d = new Date(t); return isNaN(d) ? '—' : d.toLocaleString('zh-TW', {month:'numeric', day:'numeric', hour:'2-digit', minute:'2-digit', hour12:false}); };
+function openPanel(id) {
+  const a = state.agents.find(x => x.id === id); if (!a) return;
+  state.sel = id; drawSel();
+  const gc = GROUPS[a.group] || OTHER;
+  const where = a.where === 'lounge' ? ({bag:'交誼區懶骨頭', meet:'會議桌', stand:'飲水機旁'})[a.spot.t] : (a.status === 'busy' ? '自己的座位（工作中）' : '自己的座位');
+  document.getElementById('pbody').innerHTML = `
+    <div class="ava" style="background:radial-gradient(circle at 35% 28%, ${shade(a.color,.4)}, ${a.color} 55%, ${shade(a.color,-.25)})">${esc(a.emoji || '🙂')}</div>
+    <h2>${esc(a.name)}</h2><div class="role">${esc(a.role || '')}</div>
+    <dl class="kv">
+      <dt>狀態</dt><dd><span class="dot d-${a.status}"></span> ${STATUS_TXT[a.status] || a.status}</dd>
+      <dt>正在做</dt><dd>${esc(a.activity || (a.status === 'busy' ? '工作中' : '—'))}</dd>
+      <dt>團隊</dt><dd><span class="dot" style="background:${gc.chair}"></span> ${esc(gc.name)}</dd>
+      <dt>目前位置</dt><dd>${where}</dd>
+      <dt>最後活動</dt><dd>${rel(a.lastActiveAt)}（${fmt(a.lastActiveAt)}）</dd>
+    </dl>
+    ${(a.bubbles || []).length ? `<h4>最近在聊</h4><div class="says">${a.bubbles.map(b => `<span>${esc(b)}</span>`).join('')}</div>` : ''}
+    <div class="idtxt">ID：${esc(a.id)}</div>`;
+  const pnl = document.getElementById('panel'); pnl.classList.add('open'); pnl.setAttribute('aria-hidden', 'false');
+}
+function closePanel() { state.sel = null; drawSel(); const p = document.getElementById('panel'); p.classList.remove('open'); p.setAttribute('aria-hidden', 'true'); }
+
+/* ================= 頁首 / 名冊 ================= */
+function renderChrome() {
+  const A = state.agents, n = A.length;
+  const busy = A.filter(a => a.status === 'busy'), idle = A.filter(a => a.status === 'idle'), off = A.filter(a => a.status === 'offline');
+  let v;
+  if (!busy.length && !off.length) v = `${n} 位 Bot 全部閒置，大家都在休息聊天。`;
+  else if (busy.length) v = `${busy.length} 位工作中：${busy.slice(0, 4).map(a => a.name).join('、')}${busy.length > 4 ? ' 等' : ''}｜${idle.length} 位閒置${off.length ? `｜${off.length} 位離線` : ''}`;
+  else v = `沒有人在工作｜${idle.length} 位閒置｜${off.length} 位離線`;
+  document.getElementById('verdict').textContent = (state.demo ? '【示範】' : '') + v;
+  document.getElementById('meta').textContent = `資料更新：${fmt(state.data.updatedAt)}（${rel(state.data.updatedAt)}）${state.fromFallback ? '｜目前讀不到 status.json，顯示內建資料' : ''}`;
+  document.getElementById('pills').innerHTML =
+    `<span class="pill"><span class="dot d-busy"></span>工作中 <b>${busy.length}</b></span>` +
+    `<span class="pill"><span class="dot d-idle"></span>閒置 <b>${idle.length}</b></span>` +
+    `<span class="pill"><span class="dot d-offline"></span>離線 <b>${off.length}</b></span>`;
+  const groups = [...new Set(A.map(a => a.group))].sort((a, b) => (GROUP_ORDER.indexOf(a) + 99) % 99 - (GROUP_ORDER.indexOf(b) + 99) % 99);
+  document.getElementById('roster').innerHTML = groups.map(g => {
+    const gc = GROUPS[g] || OTHER, m = A.filter(a => a.group === g);
+    return `<div class="team"><h3><i style="background:${gc.mat}"></i>${esc(gc.name)} <small>${m.length} 位・工作中 ${m.filter(a => a.status === 'busy').length}</small></h3><div class="chips">` +
+      m.map(a => `<button class="chip st-${a.status}" data-id="${esc(a.id)}"><span class="dot d-${a.status}"></span>${esc(a.emoji || '')} ${esc(a.name)}</button>`).join('') + `</div></div>`;
+  }).join('');
+}
+
+/* ================= 資料 ================= */
+function normalize(data) {
+  const agents = (data.agents || []).map((a, i) => ({...a, status: ['busy','idle','offline'].includes(a.status) ? a.status : 'idle', group: a.group || 'OTHER', _i: i}));
+  agents.forEach((a, i) => { a.color = a.color || PALETTE[i % PALETTE.length]; });
+  if (state.demo) {
+    const pick = [...agents].sort((a, b) => rnd(a._i + 41) - rnd(b._i + 41));
+    pick.slice(0, 6).forEach((a, k) => { a.status = 'busy'; a.activity = DEMO_TASKS[k % DEMO_TASKS.length]; });
+    pick[6] && (pick[6].status = 'offline');
+  }
+  return agents;
+}
+async function load() {
+  let data;
+  try {
+    const r = await fetch('./status.json?t=' + Date.now(), {cache: 'no-store'});
+    if (!r.ok) throw 0;
+    data = await r.json(); state.fromFallback = false;
+  } catch (e) {
+    data = JSON.parse(document.getElementById('fallback').textContent); state.fromFallback = true;
+  }
+  state.data = data;
+  state.agents = normalize(data);
+  render(); renderChrome();
+  if (state.sel) openPanel(state.sel);
+}
+function tickClock() {
+  const el = document.getElementById('clockH'); if (!el) return;
+  const d = new Date(), hA = ((d.getHours() % 12) + d.getMinutes() / 60) / 12 * Math.PI * 2, mA = d.getMinutes() / 60 * Math.PI * 2;
+  const cx = 16.9, cy = -2.15;
+  el.setAttribute('d', `M${cx},${cy} L${f2(cx + Math.sin(hA) * .17)},${f2(cy - Math.cos(hA) * .17)} M${cx},${cy} L${f2(cx + Math.sin(mA) * .27)},${f2(cy - Math.cos(mA) * .27)}`);
+}
+const f2 = n => Math.round(n * 1000) / 1000;
+
+/* ================= 事件 ================= */
+document.addEventListener('click', e => {
+  const t = e.target.closest('[data-id]');
+  if (t && (t.closest('#office') || t.closest('#roster'))) { openPanel(t.getAttribute('data-id')); return; }
+  if (!e.target.closest('#panel') && !e.target.closest('.tools')) closePanel();
+});
+document.getElementById('pclose').onclick = closePanel;
+document.addEventListener('keydown', e => { if (e.key === 'Escape') closePanel(); });
+document.getElementById('btnLabels').onclick = e => {
+  state.labels = !state.labels; e.currentTarget.setAttribute('aria-pressed', state.labels);
+  document.getElementById('labels').classList.toggle('hide', !state.labels);
+};
+document.getElementById('btnDemo').onclick = e => {
+  state.demo = !state.demo; e.currentTarget.setAttribute('aria-pressed', state.demo);
+  state.agents = normalize(state.data); render(); renderChrome();
+};
+document.getElementById('btnRefresh').onclick = load;
+if (new URLSearchParams(location.search).has('demo')) { state.demo = true; document.getElementById('btnDemo').setAttribute('aria-pressed', 'true'); }
+
+load();
+setInterval(shuffleBubbles, 4200);
+setInterval(load, 60000);
+setInterval(tickClock, 30000);
+// 手機：一開始捲到辦公室中間
+window.addEventListener('load', () => { const st = document.getElementById('stage'); st.scrollLeft = (st.scrollWidth - st.clientWidth) / 2; });
+})();
+</script>
+</body>
+</html>
