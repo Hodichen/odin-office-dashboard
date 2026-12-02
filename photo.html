@@ -1,0 +1,530 @@
+<!DOCTYPE html>
+<html lang="zh-Hant-TW">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#D9B994">
+<meta name="description" content="ODIN 數位辦公室：黏土微縮辦公室，即時顯示每位 Bot 的狀態">
+<title>ODIN 數位辦公室</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><path d='M20 92 C14 50 30 12 50 10 C70 12 86 50 80 92 C60 98 40 98 20 92Z' fill='%23E07A3E'/><ellipse cx='40' cy='48' rx='5' ry='7' fill='%23222'/><ellipse cx='60' cy='48' rx='5' ry='7' fill='%23222'/></svg>">
+<link rel="preload" as="image" href="assets/office.jpg">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@500;700;900&display=swap" rel="stylesheet">
+<style>
+:root{
+  --ink:#43372F; --muted:#8B776A; --card:#FBF4EA; --line:rgba(110,70,45,.14);
+  --busy:#E0703F; --idle:#6FA35E; --off:#A79C94;
+  --font:"Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-serif;
+}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{font-family:var(--font);color:var(--ink);min-height:100vh;background:linear-gradient(#EFE2D0,#E2CBAE)}
+.wrap{max-width:1500px;margin:0 auto;padding:16px 16px 40px}
+header{display:flex;flex-wrap:wrap;gap:12px 24px;align-items:flex-end;justify-content:space-between;margin-bottom:12px}
+h1{margin:0;font-size:24px;font-weight:900;letter-spacing:.03em}
+.verdict{margin:5px 0 0;font-size:17px;font-weight:700}
+.meta{font-size:13px;color:var(--muted);margin-top:3px}
+.meta a{color:var(--muted)}
+.right{display:flex;flex-direction:column;gap:9px;align-items:flex-end}
+.pills,.tools{display:flex;gap:8px;flex-wrap:wrap}
+.pill{display:flex;align-items:center;gap:8px;padding:7px 14px;border-radius:999px;background:var(--card);
+  box-shadow:inset 0 -3px 0 rgba(120,80,50,.12),0 4px 10px rgba(120,80,50,.12);font-weight:700;font-size:14px}
+.pill b{font-size:19px}
+.dot{width:10px;height:10px;border-radius:50%;display:inline-block;flex:none}
+.d-busy{background:var(--busy)} .d-idle{background:var(--idle)} .d-offline{background:var(--off)}
+.tools button{font:inherit;font-size:13px;font-weight:700;color:var(--ink);border:0;cursor:pointer;padding:7px 13px;border-radius:14px;
+  background:linear-gradient(#FFF8EE,#F1E2CF);box-shadow:inset 0 -3px 0 rgba(120,80,50,.15),0 3px 8px rgba(120,80,50,.12)}
+.tools button[aria-pressed="true"]{background:linear-gradient(#F6D9C2,#EBC3A3)}
+.stage{position:relative;border-radius:26px;overflow:auto;-webkit-overflow-scrolling:touch;background:#CDAF8C;
+  box-shadow:0 18px 44px rgba(110,70,40,.25),0 0 0 6px rgba(255,248,236,.55)}
+.scene{min-width:900px}
+.scene svg{display:block;width:100%;height:auto}
+.hint{font-size:12px;color:var(--muted);margin:10px 4px 0}
+
+.spot{cursor:pointer}
+.spot .hit{fill:transparent}
+.spot:hover .hl{opacity:1}
+.hl{opacity:0;transition:opacity .2s}
+.busyring{fill:none;stroke:#FF8A4C;stroke-width:3.5;transform-box:fill-box;transform-origin:center;animation:ring 1.6s ease-out infinite}
+@keyframes ring{0%{transform:scale(.92);opacity:.95}100%{transform:scale(1.18);opacity:0}}
+.selring{fill:none;stroke:#FFF6E6;stroke-width:3;stroke-dasharray:6 5;transform-box:fill-box;transform-origin:center;animation:spin 6s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+.extra .anim{transform-box:fill-box;transform-origin:50% 100%;animation:breathe 3.8s ease-in-out infinite}
+.extra.st-busy .anim{animation:typing .45s ease-in-out infinite}
+@keyframes breathe{0%,100%{transform:scale(1,1)}50%{transform:scale(1.03,.97)}}
+@keyframes typing{0%,100%{transform:translateY(0)}50%{transform:translateY(-2px)}}
+.eyes{transform-box:fill-box;transform-origin:50% 50%;animation:blink 5.5s infinite}
+@keyframes blink{0%,95%,100%{transform:scaleY(1)}97%{transform:scaleY(.1)}}
+.btext{transition:opacity .25s}
+.btext.fade{opacity:0}
+.zz{animation:zz 2.6s ease-in-out infinite}
+@keyframes zz{0%{opacity:0;transform:translateY(4px)}40%{opacity:1}100%{opacity:0;transform:translateY(-10px)}}
+#labels.hide{display:none}
+@media (prefers-reduced-motion:reduce){*{animation:none!important}}
+
+.roster{margin-top:16px;display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:14px}
+.team{background:var(--card);border-radius:22px;padding:14px 16px;box-shadow:inset 0 -4px 0 rgba(120,80,50,.08),0 6px 16px rgba(120,80,50,.1)}
+.team h3{margin:0 0 10px;font-size:15px;display:flex;align-items:center;gap:8px}
+.team h3 small{color:var(--muted);font-weight:500}
+.chips{display:flex;flex-wrap:wrap;gap:7px}
+.chip{font:inherit;font-size:13px;font-weight:700;color:var(--ink);border:1px solid var(--line);background:#FFFBF5;border-radius:999px;
+  padding:5px 11px 5px 8px;cursor:pointer;display:flex;align-items:center;gap:6px}
+.chip:hover{background:#FFF1E2}
+.chip.st-offline{opacity:.6}
+
+.panel{position:fixed;top:16px;right:16px;bottom:16px;width:min(360px,calc(100vw - 32px));background:var(--card);border-radius:26px;
+  box-shadow:0 24px 60px rgba(90,55,30,.28),inset 0 -5px 0 rgba(120,80,50,.08);padding:22px;transform:translateX(120%);
+  transition:transform .35s cubic-bezier(.3,1.2,.5,1);z-index:20;overflow:auto}
+.panel.open{transform:none}
+.panel .x{position:absolute;top:12px;right:14px;border:0;background:none;font-size:26px;color:var(--muted);cursor:pointer}
+.ava{width:74px;height:74px;border-radius:40% 40% 36% 36%;display:grid;place-items:center;font-size:34px;
+  box-shadow:inset -6px -8px 12px rgba(0,0,0,.18),inset 6px 6px 10px rgba(255,255,255,.45),0 8px 16px rgba(90,55,30,.2)}
+.panel h2{margin:14px 0 2px;font-size:22px}
+.panel .role{color:var(--muted);font-weight:700}
+.kv{margin:16px 0 0;display:grid;grid-template-columns:84px 1fr;gap:9px 10px;font-size:14px}
+.kv dt{color:var(--muted)} .kv dd{margin:0;font-weight:700}
+.panel h4{margin:18px 0 8px;font-size:13px;color:var(--muted)}
+.says{display:flex;flex-direction:column;gap:6px}
+.says span{background:#fff;border:1px solid var(--line);border-radius:14px 14px 14px 4px;padding:6px 11px;font-size:14px;width:fit-content}
+.idtxt{font-size:11px;color:var(--muted);word-break:break-all;margin-top:16px}
+@media (max-width:640px){
+  h1{font-size:20px} .verdict{font-size:15px} .right{align-items:flex-start}
+  .panel{top:auto;left:10px;right:10px;bottom:10px;width:auto;max-height:70vh;transform:translateY(120%)}
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div>
+      <h1>ODIN 數位辦公室</h1>
+      <p class="verdict" id="verdict">讀取中…</p>
+      <div class="meta"><span id="meta"></span>｜<a href="index.html">3D 黏土版</a></div>
+    </div>
+    <div class="right">
+      <div class="pills" id="pills"></div>
+      <div class="tools">
+        <button id="btnLabels" aria-pressed="true">名牌</button>
+        <button id="btnDemo" aria-pressed="false" title="隨機讓幾位進入工作狀態，預覽忙碌時的樣子">示範：忙碌</button>
+        <button id="btnRefresh">重新整理</button>
+      </div>
+    </div>
+  </header>
+
+  <div class="stage" id="stage">
+    <div class="scene"><svg id="office" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1271 732" role="img" aria-label="ODIN 黏土辦公室"></svg></div>
+  </div>
+  <p class="hint">點任何一位 Bot 看詳情｜<b style="color:var(--busy)">橘色光圈＋⌨ 泡泡</b>＝工作中；一般聊天泡泡＝閒置；灰色睡覺＝離線｜每 60 秒自動讀取 status.json</p>
+  <section class="roster" id="roster"></section>
+</div>
+
+<aside class="panel" id="panel" aria-hidden="true">
+  <button class="x" id="pclose" aria-label="關閉">×</button>
+  <div id="pbody"></div>
+</aside>
+
+<script type="application/json" id="fallback">
+{"updatedAt":"2026-12-02T10:53:45+08:00","chatter":["窗外的光線很柔和","要不要喝杯溫茶？","伸個懶腰也好","桌上的多肉又長高了","慢慢來就好","先休息五分鐘","大家辛苦了"],
+"agents":[
+{"id":"57b60dd1","name":"ODIN-OFFICE","group":"ODIN","emoji":"🎀","role":"辦公室美化管理","status":"idle","lastActiveAt":"2026-12-02T10:22:00+08:00","bubbles":["角落再柔一點就好"]},
+{"id":"2c1aa01c","name":"ODIN-MASTER","group":"ODIN","emoji":"👑","role":"全域總管","status":"idle","lastActiveAt":"2026-12-02T10:05:00+08:00","bubbles":["大家都還好嗎"]},
+{"id":"5555151b","name":"ODIN-AUDIT","group":"ODIN","emoji":"🔍","role":"獨立稽核","status":"idle","lastActiveAt":"2026-12-02T09:48:00+08:00","bubbles":["清單對過一遍了"]},
+{"id":"b34d63e3","name":"FPAI-CIO","group":"FPAI","emoji":"🦁","role":"投資長","status":"idle","lastActiveAt":"2026-12-02T09:55:00+08:00","bubbles":["咖啡還溫著"]},
+{"id":"6cc4cd5b","name":"FPAI-FA","group":"FPAI","emoji":"📚","role":"基本面","status":"idle","lastActiveAt":"2026-12-02T09:30:00+08:00","bubbles":["筆記寫得很整齊"]},
+{"id":"c2b3fbc4","name":"FPAI-TA","group":"FPAI","emoji":"📈","role":"技術面","status":"idle","lastActiveAt":"2026-12-02T09:12:00+08:00","bubbles":["喝口茶再看一眼"]},
+{"id":"ba70bc79","name":"FPAI-NEWS","group":"FPAI","emoji":"📰","role":"消息面","status":"idle","lastActiveAt":"2026-12-02T10:18:00+08:00","bubbles":["今天的消息都很安靜"]},
+{"id":"3171b543","name":"FPAI-FLOW","group":"FPAI","emoji":"🌊","role":"籌碼面","status":"idle","lastActiveAt":"2026-12-02T09:40:00+08:00","bubbles":["今天節奏很平穩"]},
+{"id":"91f816c7","name":"FPAI-MACRO","group":"FPAI","emoji":"🌏","role":"總經產業","status":"idle","lastActiveAt":"2026-12-02T08:55:00+08:00","bubbles":["窗外的雲很淡"]},
+{"id":"7af54bb6","name":"FPAI-SENT","group":"FPAI","emoji":"💖","role":"社群情緒","status":"idle","lastActiveAt":"2026-12-02T10:08:00+08:00","bubbles":["今天氣氛很溫柔"]},
+{"id":"6743c9aa","name":"FPAI-CRO","group":"FPAI","emoji":"🛡️","role":"反向風險","status":"idle","lastActiveAt":"2026-12-02T09:20:00+08:00","bubbles":["穩穩的比較安心"]},
+{"id":"c05fedad","name":"MGC-MASTER","group":"MGC","emoji":"🏡","role":"部門入口","status":"idle","lastActiveAt":"2026-12-02T09:35:00+08:00","bubbles":["請進，先坐一下"]},
+{"id":"c6236e4e","name":"MGC-RCA","group":"MGC","emoji":"🧩","role":"根因分析","status":"idle","lastActiveAt":"2026-12-02T09:15:00+08:00","bubbles":["這塊好像對上了"]},
+{"id":"6fbeba3d","name":"MGC-ENG","group":"MGC","emoji":"🛠️","role":"工程評估","status":"idle","lastActiveAt":"2026-12-02T09:05:00+08:00","bubbles":["工具都歸位了"]},
+{"id":"9c911c56","name":"INT-MASTER","group":"INT","emoji":"🌈","role":"興趣入口","status":"idle","lastActiveAt":"2026-12-02T09:50:00+08:00","bubbles":["不急，慢慢想"]},
+{"id":"01c3a595","name":"INT-AI","group":"INT","emoji":"🤖","role":"AI 研究","status":"idle","lastActiveAt":"2026-12-02T09:28:00+08:00","bubbles":["也需要安靜充電"]},
+{"id":"c43e6ef5","name":"ODIN TRAVEL","group":"INT","emoji":"✈️","role":"旅遊總監","status":"idle","lastActiveAt":"2026-12-02T09:42:00+08:00","bubbles":["地圖折好了"]}
+]}
+</script>
+
+<script>
+(() => {
+'use strict';
+const GROUPS = {
+  ODIN: {name:'ODIN 核心', c:'#C9736A'}, FPAI: {name:'FPAI 投研', c:'#6E9D5F'},
+  MGC: {name:'MGC 工程', c:'#D19A3E'}, INT: {name:'INT 興趣', c:'#8E7CC3'}
+};
+const OTHER = {name:'其他', c:'#9C8676'};
+const GROUP_ORDER = ['ODIN','FPAI','MGC','INT'];
+const STATUS_TXT = {busy:'工作中', idle:'閒置', offline:'離線'};
+const DEMO_TASKS = ['整理今日報表','掃描盤後新聞','回測新策略','撰寫週報','比對稽核清單','分析籌碼變化','調整辦公室配色','整理旅遊行程','追蹤 AI 論文'];
+
+/* ===== 圖上的座位（座標 = 原圖 1271×732 像素）=====
+   b: 原圖泡泡的範圍 [x0,y0,x1,y1]（會被我們的中文泡泡完整蓋住）, t: 泡泡尾巴尖端
+   c: 角色身體中心與半徑（點擊範圍 / 光圈）, l: 名牌位置, color: 角色顏色（面板用） */
+const SPOTS = [
+  {id:'cap',    where:'書桌（左上）',   color:'#C57A6A', b:[200,55,321,100],  t:[238,121], c:[208,158,52,50], l:[208,214]},
+  {id:'pink',   where:'書桌（上方）',   color:'#C98478', b:[458,27,601,78],   t:[520,93],  c:[490,128,42,46], l:[488,180]},
+  {id:'yellow', where:'書桌（左側）',   color:'#E3BE45', b:[37,248,127,301],  t:[74,313],  c:[42,332,46,42],  l:[46,386]},
+  {id:'green',  where:'書桌（左中）',   color:'#6E8F4E', b:[213,330,340,384], t:[264,399], c:[232,428,50,46], l:[236,484]},
+  {id:'orange', where:'書桌（右中）',   color:'#E07A3E', b:[813,275,988,329], t:[897,343], c:[866,380,46,44], l:[858,430]},
+  {id:'blue',   where:'書桌（右側）',   color:'#4F7FC0', b:[1093,345,1219,399],t:[1149,410],c:[1180,440,46,46],l:[1168,494]},
+  {id:'mPurple',where:'會議桌',         color:'#7D62A8', b:[135,529,279,587], t:[207,600], c:[170,640,52,56], l:[160,702]},
+  {id:'mOrange',where:'會議桌',         color:'#E07A3E', b:[398,520,481,580], t:[424,587], c:[458,620,46,56], l:[470,690]},
+  {id:'bagY',   where:'黃色懶骨頭',     color:'#E07A3E', b:[800,45,942,99],   t:[834,113], c:[815,158,48,62], l:[812,238]},
+  {id:'bagB',   where:'藍色懶骨頭',     color:'#6E8F4E', b:null, nb:[900,62,1010,100], t:[940,118], c:[946,168,52,62], l:[948,250]},
+  {id:'bagG',   where:'綠色懶骨頭',     color:'#4F7FC0', b:[419,237,575,291], t:[519,302], c:[484,338,46,52], l:[484,408]},
+  {id:'bagP',   where:'粉色懶骨頭',     color:'#7D62A8', b:[611,246,729,300], t:[679,313], c:[645,350,46,52], l:[650,414]},
+  // 原圖沒有的位置：用同風格黏土角色補上（站著）
+  {id:'x1', extra:true, where:'書櫃旁',     color:'#D9645A', f:[372,300], l:[372,316]},
+  {id:'x2', extra:true, where:'書櫃右側',   color:'#4DB6AC', f:[893,598], l:[893,614]},
+  {id:'x3', extra:true, where:'地毯旁',     color:'#86B4E6', f:[765,470], l:[765,486]},
+  {id:'x4', extra:true, where:'會議桌旁',   color:'#EF9FC6', f:[575,655], l:[575,671]},
+  {id:'x5', extra:true, where:'右下角走道', color:'#A8C25A', f:[1010,615],l:[1010,631]}
+];
+const EXTRA_SCALE = 1.42;
+const SHORT = ['好喔！','收到～','讚！','好主意！','沒問題','嗯嗯','同意！','來喝茶','哈哈','真不錯','我也是','辛苦了'];
+
+/* ===== 小工具 ===== */
+const hex2rgb = h => { h = h.replace('#', ''); return [0, 2, 4].map(i => parseInt(h.substr(i, 2), 16)); };
+const rgb2hex = a => '#' + a.map(v => Math.max(0, Math.min(255, Math.round(v))).toString(16).padStart(2, '0')).join('');
+const mix = (a, b, t) => { const A = hex2rgb(a), B = hex2rgb(b); return rgb2hex(A.map((v, i) => v + (B[i] - v) * t)); };
+const shade = (c, t) => t >= 0 ? mix(c, '#FFF8EE', t) : mix(c, '#2B1A12', -t);
+const f = n => Math.round(n * 10) / 10;
+const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const rnd = i => { const x = Math.sin(i * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); };
+function textW(str, fs) { let w = 0; for (const ch of str) w += /[\x00-\xff]/.test(ch) ? .6 : 1.02; return w * fs; }
+
+/* ===== 黏土濾鏡（補上的角色與泡泡用）===== */
+function clayFilter(id, blur, surf, warp, warpFreq, bump) {
+  return `<filter id="${id}" x="-10%" y="-10%" width="120%" height="120%" color-interpolation-filters="sRGB">
+    <feTurbulence type="fractalNoise" baseFrequency="${warpFreq}" numOctaves="2" seed="7" result="w"/>
+    <feDisplacementMap in="SourceGraphic" in2="w" scale="${warp}" xChannelSelector="R" yChannelSelector="G" result="src"/>
+    <feGaussianBlur in="src" stdDeviation="${blur}" result="b"/>
+    <feTurbulence type="fractalNoise" baseFrequency=".9" numOctaves="2" seed="3" result="fine"/>
+    <feComposite in="b" in2="fine" operator="arithmetic" k2="1" k3="${bump}" result="h"/>
+    <feDiffuseLighting in="h" surfaceScale="${surf}" diffuseConstant="1.18" lighting-color="#FFF4E6" result="d"><feDistantLight azimuth="235" elevation="50"/></feDiffuseLighting>
+    <feComposite in="src" in2="d" operator="arithmetic" k1="1" result="lit"/>
+    <feComposite in="lit" in2="src" operator="in"/>
+  </filter>`;
+}
+
+/* ===== 補上的角色（畫法盡量貼近原圖：霧面、小黑眼、細笑線、有手有腳）===== */
+function accessoryFor(a) {
+  if (a.accessory) return a.accessory;
+  const n = (a.name || '').toUpperCase();
+  if (n === 'ODIN-MASTER') return 'crown';
+  if (n.includes('OFFICE')) return 'bow';
+  if (n.includes('MASTER')) return 'cap';
+  if (/AUDIT|-FA$|RCA/.test(n)) return 'glasses';
+  if (/ENG/.test(n)) return 'hardhat';
+  if (/-AI$/.test(n)) return 'headphones';
+  if (/TRAVEL/.test(n)) return 'sunhat';
+  return '';
+}
+function accessorySVG(kind) {
+  switch (kind) {
+    case 'crown': return `<path d="M-11,-49 L-12,-61 L-5.5,-54.5 L0,-63 L5.5,-54.5 L12,-61 L11,-49Z" fill="#E9B949" stroke="#C8962B" stroke-width="1.2" stroke-linejoin="round"/>`;
+    case 'bow': return `<g transform="translate(10,-46) rotate(-18)"><path d="M0,0 C-4,-7 -13,-6 -12,0 C-13,6 -4,7 0,0Z" fill="#D9647F"/><path d="M0,0 C4,-7 13,-6 12,0 C13,6 4,7 0,0Z" fill="#D9647F"/><circle r="2.8" fill="#B94D68"/></g>`;
+    case 'cap': return `<path d="M-18,-40 C-18,-58 18,-58 18,-40Z" fill="#4C6FB0"/><path d="M-21,-41 Q0,-36 21,-41 Q0,-33 -21,-41Z" fill="#3D5A93"/>`;
+    case 'glasses': return `<g fill="none" stroke="#2E2420" stroke-width="1.6"><circle cx="-7" cy="-30" r="5.4"/><circle cx="7" cy="-30" r="5.4"/><path d="M-1.6,-30 L1.6,-30"/></g>`;
+    case 'hardhat': return `<path d="M-16,-41 C-16,-58 16,-58 16,-41Z" fill="#E9B949"/><rect x="-20" y="-43" width="40" height="4.5" rx="2.2" fill="#C9962F"/>`;
+    case 'headphones': return `<path d="M-19,-30 C-21,-62 21,-62 19,-30" fill="none" stroke="#3E3F52" stroke-width="3.5"/><rect x="-24" y="-36" width="8" height="13" rx="4" fill="#565870"/><rect x="16" y="-36" width="8" height="13" rx="4" fill="#565870"/>`;
+    case 'sunhat': return `<ellipse cx="0" cy="-45" rx="24" ry="5.5" fill="#D9BC84"/><path d="M-12,-45 C-12,-58 12,-58 12,-45Z" fill="#E2C898"/><path d="M-12,-47 L12,-47" stroke="#C9584E" stroke-width="3"/>`;
+    default: return '';
+  }
+}
+function blobBody(a, c, gid) {
+  const arm = shade(c, -.06), dark = shade(c, -.22);
+  let s = '';
+  s += `<path d="M-8,-12 L-8,-3 M8,-12 L8,-3" stroke="url(#${gid})" stroke-width="10.5" stroke-linecap="round"/>`;
+  s += `<ellipse cx="-9" cy="-1.5" rx="6.5" ry="3.4" fill="${dark}"/><ellipse cx="9" cy="-1.5" rx="6.5" ry="3.4" fill="${dark}"/>`;
+  s += `<g transform="translate(0,-10)">`;
+  s += `<path d="M-19,0 C-22,-24 -16,-52 0,-53 C16,-52 22,-24 19,0 C11,4 -11,4 -19,0Z" fill="url(#${gid})"/>`;
+  s += `<path d="M-4,-24 Q0,-21 4,-24" stroke="#1E1510" stroke-width="1.3" fill="none" stroke-linecap="round"/>`;
+  s += `<path d="M-17,-27 Q-25,-15 -15,-8" stroke="${arm}" stroke-width="8.5" fill="none" stroke-linecap="round"/>`;
+  s += `<path d="M17,-27 Q25,-17 15,-13" stroke="${arm}" stroke-width="8.5" fill="none" stroke-linecap="round"/><rect x="11" y="-22" width="8.5" height="9" rx="2.2" fill="#F1E8DA" stroke="#CDB89C" stroke-width=".8"/>`;
+  s += accessorySVG(accessoryFor(a));
+  s += `</g>`;
+  return s;
+}
+const BX = -40, BY = -80, BW = 80, BH = 90;
+const bakeCache = new Map();
+async function bake(a, c) {
+  const k = c + '|' + accessoryFor(a);
+  if (bakeCache.has(k)) return bakeCache.get(k);
+  const S = 3;
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${BW*S}" height="${BH*S}" viewBox="${BX} ${BY} ${BW} ${BH}"><defs>` +
+    `<radialGradient id="g" cx="38%" cy="30%" r="78%"><stop offset="0" stop-color="${shade(c,.18)}"/><stop offset=".55" stop-color="${c}"/><stop offset="1" stop-color="${shade(c,-.3)}"/></radialGradient>` +
+    clayFilter('cf', 3.4, 4.2, 1.0, .05, .17) +
+    `<filter id="tone"><feColorMatrix type="matrix" values=".92 .06 .02 0 .03  .04 .9 .04 0 .015  .02 .06 .82 0 0  0 0 0 1 0"/></filter>` +
+    `</defs><g filter="url(#tone)"><g filter="url(#cf)">${blobBody(a, c, 'g')}</g></g></svg>`;
+  const p = (async () => {
+    try {
+      const img = new Image();
+      img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
+      await img.decode();
+      const cv = document.createElement('canvas'); cv.width = BW * S; cv.height = BH * S;
+      cv.getContext('2d').drawImage(img, 0, 0, cv.width, cv.height);
+      return cv.toDataURL('image/png');
+    } catch (e) { return null; }
+  })();
+  bakeCache.set(k, p);
+  return p;
+}
+const eyesSVG = (y = -40) => `<g class="eyes"><ellipse cx="-6.5" cy="${y}" rx="2.3" ry="3" fill="#15100D"/><ellipse cx="6.5" cy="${y}" rx="2.3" ry="3" fill="#15100D"/></g>`;
+
+/* ===== 狀態 ===== */
+let state = {data: null, agents: [], labels: true, demo: false, sel: null, fromFallback: false};
+const spotOf = {};      // agent id -> spot
+const agentAt = {};     // spot id -> agent
+const bubbleText = {};  // spot id -> 目前顯示的文字
+
+function assign() {
+  for (const k in spotOf) delete spotOf[k];
+  for (const k in agentAt) delete agentAt[k];
+  const free = [...SPOTS];
+  // 先處理 status.json 指定了 spot 的
+  for (const a of state.agents) if (a.spot) { const i = free.findIndex(s => s.id === a.spot); if (i >= 0) { spotOf[a.id] = free[i]; agentAt[free[i].id] = a; free.splice(i, 1); } }
+  for (const a of state.agents) if (!spotOf[a.id] && free.length) { const s = free.shift(); spotOf[a.id] = s; agentAt[s.id] = a; }
+}
+
+/* ===== 繪製 ===== */
+function bubbleSVG(s, a) {
+  // 泡泡至少要蓋住原圖泡泡；字多就往兩側加寬
+  const txt = bubbleText[s.id] || '';
+  const fs = BFS, padX = 14;
+  const box = s.b || s.nb;
+  const need = textW(txt, fs) + padX * 2;
+  let x0 = box[0] - 3, x1 = box[2] + 3;
+  if (need > x1 - x0) { const cx = (x0 + x1) / 2; x0 = cx - need / 2; x1 = cx + need / 2; }
+  if (x0 < 4) { x1 += 4 - x0; x0 = 4; }
+  if (x1 > 1267) { x0 -= x1 - 1267; x1 = 1267; }
+  const y0 = box[1] - 3, y1 = box[3] + 3, h = y1 - y0, r = h / 2;
+  const [tx, ty] = s.t;
+  const bx = Math.min(Math.max(tx, x0 + r), x1 - r);
+  const busy = a.status === 'busy', off = a.status === 'offline';
+  const stroke = busy ? '#E0703F' : 'none';
+  s._rect = {x: x0, y: y0, w: x1 - x0, h: Math.max(h, ty - y0)};
+  return `<g class="bubble" data-id="${esc(a.id)}" style="cursor:pointer">
+    <g filter="url(#bubbleClay)">
+      <path d="M${f(bx-11)},${f(y1-4)} Q${f((bx+tx)/2-3)},${f((y1+ty)/2)} ${f(tx)},${f(ty+2)} Q${f((bx+tx)/2+6)},${f((y1+ty)/2)} ${f(bx+11)},${f(y1-4)}Z" fill="#F4EFE7"/>
+      <rect x="${f(x0)}" y="${f(y0)}" width="${f(x1-x0)}" height="${f(h)}" rx="${f(r)}" fill="#F4EFE7"/>
+    </g>
+    ${busy ? `<rect x="${f(x0)}" y="${f(y0)}" width="${f(x1-x0)}" height="${f(h)}" rx="${f(r)}" fill="none" stroke="${stroke}" stroke-width="2.4"/>` : ''}
+    <text class="btext" x="${f((x0+x1)/2)}" y="${f(y0 + h/2 + fs*.36)}" text-anchor="middle" font-size="${fs}" font-weight="700" fill="${off ? '#8B807A' : '#3B322C'}">${esc(txt)}</text>
+  </g>`;
+}
+const BFS = 15;
+// 泡泡最多能多寬：原圖泡泡寬 + 一點點，避免蓋到別人
+const maxW = s => s.b ? Math.max(s.b[2] - s.b[0] + 30, 112) : 190;
+function fit(t, w) { if (textW(t, BFS) + 28 <= w) return t; let o = ''; for (const ch of t) { if (textW(o + ch + '…', BFS) + 28 > w) break; o += ch; } return o + '…'; }
+function pickText(a, s) {
+  const w = maxW(s);
+  if (a.status === 'busy') return fit('⌨ ' + (a.activity || '專心工作中'), w + 30);
+  if (a.status === 'offline') return 'zZ…';
+  const chatter = (state.data && state.data.chatter) || [];
+  const pool = [...(a.bubbles || []), ...(a.bubbles || []), ...chatter, ...SHORT].filter(t => textW(t, BFS) + 28 <= w);
+  return pool[Math.floor(Math.random() * pool.length)] || SHORT[Math.floor(Math.random() * SHORT.length)];
+}
+async function render() {
+  assign();
+  const svg = document.getElementById('office');
+  let defs = `<defs>
+    ${clayFilter('bubbleClay', 2.4, 2.4, 1.2, .06, .1)}
+    <filter id="gray"><feColorMatrix type="saturate" values=".05"/><feComponentTransfer><feFuncR type="linear" slope=".85" intercept=".1"/><feFuncG type="linear" slope=".85" intercept=".1"/><feFuncB type="linear" slope=".85" intercept=".1"/></feComponentTransfer></filter>
+    <radialGradient id="shad"><stop offset="0" stop-color="#4A2A14" stop-opacity=".38"/><stop offset="1" stop-color="#4A2A14" stop-opacity="0"/></radialGradient>
+    <radialGradient id="busyglow"><stop offset="0" stop-color="#FFB27A" stop-opacity=".55"/><stop offset="1" stop-color="#FFB27A" stop-opacity="0"/></radialGradient>`;
+  let base = `<image href="assets/office.jpg" x="0" y="0" width="1271" height="732" preserveAspectRatio="none"/>`;
+  let over = '', extras = '', bubbles = '', labels = '';
+  for (const s of SPOTS) {
+    const a = agentAt[s.id];
+    if (!s.extra) {
+      const [cx, cy, rx, ry] = s.c;
+      if (!a) {   // 沒有對應 Bot：把角色變淡，表示空位
+        defs += `<clipPath id="cl-${s.id}"><ellipse cx="${cx}" cy="${cy}" rx="${rx+4}" ry="${ry+4}"/></clipPath>`;
+        over += `<g clip-path="url(#cl-${s.id})" opacity=".85"><image href="assets/office.jpg" width="1271" height="732" filter="url(#gray)"/></g>`;
+        // 原圖泡泡仍在 → 蓋一個空白泡泡
+        if (s.b) bubbles += `<rect x="${s.b[0]-3}" y="${s.b[1]-3}" width="${s.b[2]-s.b[0]+6}" height="${s.b[3]-s.b[1]+6}" rx="${(s.b[3]-s.b[1]+6)/2}" fill="#F4EFE7" filter="url(#bubbleClay)"/>`;
+        continue;
+      }
+      if (a.status === 'offline') {
+        defs += `<clipPath id="cl-${s.id}"><ellipse cx="${cx}" cy="${cy}" rx="${rx+4}" ry="${ry+4}"/></clipPath>`;
+        over += `<g clip-path="url(#cl-${s.id})"><image href="assets/office.jpg" width="1271" height="732" filter="url(#gray)"/></g>`;
+        over += `<g fill="#8B776A" font-weight="900"><text class="zz" x="${cx+rx*.5}" y="${cy-ry*.6}" font-size="15">z</text><text class="zz" x="${cx+rx*.5+10}" y="${cy-ry*.6-14}" font-size="19" style="animation-delay:.9s">Z</text></g>`;
+      }
+      if (a.status === 'busy') over += `<ellipse cx="${cx}" cy="${cy}" rx="${rx*1.25}" ry="${ry*1.15}" fill="url(#busyglow)" style="mix-blend-mode:screen" pointer-events="none"/><ellipse class="busyring" cx="${cx}" cy="${cy}" rx="${rx+6}" ry="${ry+6}"/>`;
+      over += `<g class="spot" data-id="${esc(a.id)}"><ellipse class="hit" cx="${cx}" cy="${cy}" rx="${rx+6}" ry="${ry+6}"/><ellipse class="hl" cx="${cx}" cy="${cy}" rx="${rx+4}" ry="${ry+4}" fill="rgba(255,248,230,.12)" stroke="#FFF7E8" stroke-width="2.5"/></g>`;
+    } else {
+      if (!a) continue;
+      const [fx, fy] = s.f;
+      const c = a.status === 'offline' ? mix(s.color, '#B8B0A8', .6) : s.color;
+      const url = await bake(a, c);
+      const delay = (rnd(SPOTS.indexOf(s) + 3) * 3).toFixed(2);
+      extras += `<ellipse cx="${fx}" cy="${fy}" rx="30" ry="9" fill="url(#shad)"/>`;
+      extras += `<g class="extra spot st-${a.status}" data-id="${esc(a.id)}" transform="translate(${fx},${fy}) scale(${EXTRA_SCALE})">` +
+        (a.status === 'busy' ? `<ellipse class="busyring" cx="0" cy="-36" rx="30" ry="40"/>` : '') +
+        `<g class="anim" style="animation-delay:-${delay}s">` +
+        (url ? `<image href="${url}" x="${BX}" y="${BY}" width="${BW}" height="${BH}"/>` : '') +
+        (a.status === 'offline' ? `<path d="M-9,-40 q2.5,2 5,0 M4,-40 q2.5,2 5,0" stroke="#1E1510" stroke-width="1.4" fill="none" stroke-linecap="round"/><g fill="#8B776A" font-weight="900"><text class="zz" x="14" y="-62" font-size="11">z</text><text class="zz" x="21" y="-72" font-size="14" style="animation-delay:.9s">Z</text></g>` : eyesSVG()) +
+        `<rect class="hit" x="-24" y="-68" width="48" height="70" fill="transparent"/></g></g>`;
+      // 補上的角色沒有原圖泡泡 → 泡泡放頭上
+      s.nb = [fx - 45, fy - 140, fx + 45, fy - 110]; s.t = [fx - 4, fy - 96];
+    }
+  }
+  for (const s of SPOTS) {
+    const a = agentAt[s.id]; if (!a) continue;
+    if (s.b) {
+      if (!bubbleText[s.id]) bubbleText[s.id] = pickText(a, s);
+      bubbles += `<g data-spot="${s.id}">${bubbleSVG(s, a)}</g>`;
+    }
+    const fs = 12.5, tw = textW(a.name, fs) + 26, h = 21, [lx, ly] = s.l;
+    labels += `<g class="spot" data-id="${esc(a.id)}"><rect x="${f(lx-tw/2)}" y="${f(ly-h/2)}" width="${f(tw)}" height="${h}" rx="10.5" fill="rgba(255,250,242,.93)" stroke="rgba(90,55,30,.2)"/>` +
+      `<circle cx="${f(lx-tw/2+11)}" cy="${ly}" r="4" fill="var(--${a.status === 'offline' ? 'off' : a.status})"/>` +
+      `<text x="${f(lx-tw/2+19)}" y="${f(ly+4.4)}" font-size="${fs}" font-weight="700" fill="#43372F">${esc(a.name)}</text></g>`;
+  }
+  svg.innerHTML = defs + '</defs>' + base + over + extras + `<g id="selLayer"></g><g id="bubbles">${bubbles}</g><g id="optBubbles"></g><g id="labels" class="${state.labels ? '' : 'hide'}">${labels}</g>`;
+  drawSel();
+  rotateOptional();
+}
+// 沒有原圖泡泡的角色：輪流冒泡泡，且不能跟其他泡泡或名牌重疊
+function rotateOptional() {
+  const layer = document.getElementById('optBubbles'); if (!layer) return;
+  const fixed = SPOTS.filter(s => s.b && agentAt[s.id]).map(s => s._rect).filter(Boolean);
+  for (const s of SPOTS) if (!s.extra && s.c) fixed.push({x: s.c[0] - s.c[2], y: s.c[1] - s.c[3], w: s.c[2] * 2, h: s.c[3] * 1.4});
+  for (const s of SPOTS) if (s.extra && agentAt[s.id]) fixed.push({x: s.f[0] - 28, y: s.f[1] - 95, w: 56, h: 95});
+  if (state.labels) document.querySelectorAll('#labels rect').forEach(r => fixed.push({x:+r.getAttribute('x'), y:+r.getAttribute('y'), w:+r.getAttribute('width'), h:+r.getAttribute('height')}));
+  const opt = SPOTS.filter(s => !s.b && agentAt[s.id] && agentAt[s.id].status !== 'offline').sort(() => Math.random() - .5)
+    .sort((x, y) => (agentAt[y.id].status === 'busy') - (agentAt[x.id].status === 'busy'));
+  let out = '', shown = 0;
+  for (const s of opt) {
+    const a = agentAt[s.id];
+    if (a.status !== 'busy' && shown >= 2) continue;
+    bubbleText[s.id] = pickText(a, s);
+    const svg = bubbleSVG(s, a), r = s._rect;
+    if (fixed.some(q => !(r.x + r.w < q.x || q.x + q.w < r.x || r.y + r.h < q.y || q.y + q.h < r.y))) continue;
+    fixed.push(r); out += `<g data-spot="${s.id}">${svg}</g>`; shown++;
+  }
+  layer.innerHTML = out;
+}
+// 每隔幾秒換幾個閒置泡泡的內容
+function rotateBubbles() {
+  rotateOptional();
+  const idle = SPOTS.filter(s => s.b && agentAt[s.id] && agentAt[s.id].status === 'idle');
+  const n = Math.min(3, idle.length);
+  for (let i = 0; i < n; i++) {
+    const s = idle.splice(Math.floor(Math.random() * idle.length), 1)[0];
+    const g = document.querySelector(`#bubbles [data-spot="${s.id}"]`); if (!g) continue;
+    const t = g.querySelector('.btext'); t && t.classList.add('fade');
+    setTimeout(() => { bubbleText[s.id] = pickText(agentAt[s.id], s); g.innerHTML = bubbleSVG(s, agentAt[s.id]); }, 260 + i * 120);
+  }
+}
+function drawSel() {
+  const layer = document.getElementById('selLayer'); if (!layer) return;
+  const s = state.sel && spotOf[state.sel];
+  if (!s) { layer.innerHTML = ''; return; }
+  layer.innerHTML = s.extra
+    ? `<ellipse class="selring" cx="${s.f[0]}" cy="${s.f[1]-44}" rx="40" ry="56"/>`
+    : `<ellipse class="selring" cx="${s.c[0]}" cy="${s.c[1]}" rx="${s.c[2]+10}" ry="${s.c[3]+10}"/>`;
+}
+
+/* ===== 面板 / 頁首 / 名冊 ===== */
+function rel(t) {
+  const ms = Date.now() - Date.parse(t); if (!isFinite(ms)) return '—';
+  const m = Math.round(ms / 60000);
+  if (m < 1) return '剛剛'; if (m < 60) return m + ' 分鐘前';
+  const h = Math.floor(m / 60); if (h < 24) return h + ' 小時前';
+  return Math.floor(h / 24) + ' 天前';
+}
+const fmt = t => { const d = new Date(t); return isNaN(d) ? '—' : d.toLocaleString('zh-TW', {month:'numeric', day:'numeric', hour:'2-digit', minute:'2-digit', hour12:false}); };
+function openPanel(id) {
+  const a = state.agents.find(x => x.id === id); if (!a) return;
+  state.sel = id; drawSel();
+  const gc = GROUPS[a.group] || OTHER, s = spotOf[id], c = s ? s.color : '#C9A27E';
+  document.getElementById('pbody').innerHTML = `
+    <div class="ava" style="background:radial-gradient(circle at 35% 28%, ${shade(c,.35)}, ${c} 55%, ${shade(c,-.25)})">${esc(a.emoji || '🙂')}</div>
+    <h2>${esc(a.name)}</h2><div class="role">${esc(a.role || '')}</div>
+    <dl class="kv">
+      <dt>狀態</dt><dd><span class="dot d-${a.status}"></span> ${STATUS_TXT[a.status] || a.status}</dd>
+      <dt>正在做</dt><dd>${esc(a.activity || (a.status === 'busy' ? '工作中' : '—'))}</dd>
+      <dt>團隊</dt><dd><span class="dot" style="background:${gc.c}"></span> ${esc(gc.name)}</dd>
+      <dt>辦公室位置</dt><dd>${s ? s.where : '—'}</dd>
+      <dt>最後活動</dt><dd>${rel(a.lastActiveAt)}（${fmt(a.lastActiveAt)}）</dd>
+    </dl>
+    ${(a.bubbles || []).length ? `<h4>最近在聊</h4><div class="says">${a.bubbles.map(b => `<span>${esc(b)}</span>`).join('')}</div>` : ''}
+    <div class="idtxt">ID：${esc(a.id)}</div>`;
+  const p = document.getElementById('panel'); p.classList.add('open'); p.setAttribute('aria-hidden', 'false');
+}
+function closePanel() { state.sel = null; drawSel(); const p = document.getElementById('panel'); p.classList.remove('open'); p.setAttribute('aria-hidden', 'true'); }
+function renderChrome() {
+  const A = state.agents, n = A.length;
+  const busy = A.filter(a => a.status === 'busy'), idle = A.filter(a => a.status === 'idle'), off = A.filter(a => a.status === 'offline');
+  let v;
+  if (!busy.length && !off.length) v = `${n} 位 Bot 全部閒置，大家都在休息聊天。`;
+  else if (busy.length) v = `${busy.length} 位工作中：${busy.slice(0, 4).map(a => a.name).join('、')}${busy.length > 4 ? ' 等' : ''}｜${idle.length} 位閒置${off.length ? `｜${off.length} 位離線` : ''}`;
+  else v = `沒有人在工作｜${idle.length} 位閒置｜${off.length} 位離線`;
+  document.getElementById('verdict').textContent = (state.demo ? '【示範】' : '') + v;
+  document.getElementById('meta').textContent = `資料更新：${fmt(state.data.updatedAt)}（${rel(state.data.updatedAt)}）${state.fromFallback ? '｜讀不到 status.json，顯示內建資料' : ''}${n > SPOTS.length ? `｜辦公室只有 ${SPOTS.length} 個位置，另外 ${n - SPOTS.length} 位只列在下方名冊` : ''}`;
+  document.getElementById('pills').innerHTML =
+    `<span class="pill"><span class="dot d-busy"></span>工作中 <b>${busy.length}</b></span>` +
+    `<span class="pill"><span class="dot d-idle"></span>閒置 <b>${idle.length}</b></span>` +
+    `<span class="pill"><span class="dot d-offline"></span>離線 <b>${off.length}</b></span>`;
+  const groups = [...new Set(A.map(a => a.group))].sort((a, b) => (GROUP_ORDER.indexOf(a) + 99) % 99 - (GROUP_ORDER.indexOf(b) + 99) % 99);
+  document.getElementById('roster').innerHTML = groups.map(g => {
+    const gc = GROUPS[g] || OTHER, m = A.filter(a => a.group === g);
+    return `<div class="team"><h3><span class="dot" style="background:${gc.c};width:13px;height:13px"></span>${esc(gc.name)} <small>${m.length} 位・工作中 ${m.filter(a => a.status === 'busy').length}</small></h3><div class="chips">` +
+      m.map(a => `<button class="chip st-${a.status}" data-id="${esc(a.id)}"><span class="dot d-${a.status}"></span>${esc(a.emoji || '')} ${esc(a.name)}</button>`).join('') + `</div></div>`;
+  }).join('');
+}
+
+/* ===== 資料 ===== */
+function normalize(data) {
+  const agents = (data.agents || []).map((a, i) => ({...a, status: ['busy','idle','offline'].includes(a.status) ? a.status : 'idle', group: a.group || 'OTHER', _i: i}));
+  if (state.demo) {
+    const pick = [...agents].sort((a, b) => rnd(a._i + 41) - rnd(b._i + 41));
+    pick.slice(0, 6).forEach((a, k) => { a.status = 'busy'; a.activity = DEMO_TASKS[k % DEMO_TASKS.length]; });
+    pick[6] && (pick[6].status = 'offline');
+  }
+  return agents;
+}
+async function load() {
+  let data;
+  try {
+    const r = await fetch('./status.json?t=' + Date.now(), {cache: 'no-store'});
+    if (!r.ok) throw 0;
+    data = await r.json(); state.fromFallback = false;
+  } catch (e) { data = JSON.parse(document.getElementById('fallback').textContent); state.fromFallback = true; }
+  state.data = data;
+  apply();
+}
+function apply() {
+  const prev = JSON.stringify(state.agents.map(a => [a.id, a.status, a.activity]));
+  state.agents = normalize(state.data);
+  if (JSON.stringify(state.agents.map(a => [a.id, a.status, a.activity])) !== prev) for (const k in bubbleText) delete bubbleText[k];
+  render(); renderChrome();
+  if (state.sel) openPanel(state.sel);
+}
+
+document.addEventListener('click', e => {
+  const t = e.target.closest('[data-id]');
+  if (t && (t.closest('#office') || t.closest('#roster'))) { openPanel(t.getAttribute('data-id')); return; }
+  if (!e.target.closest('#panel') && !e.target.closest('.tools')) closePanel();
+});
+document.getElementById('pclose').onclick = closePanel;
+document.addEventListener('keydown', e => { if (e.key === 'Escape') closePanel(); });
+document.getElementById('btnLabels').onclick = e => {
+  state.labels = !state.labels; e.currentTarget.setAttribute('aria-pressed', state.labels);
+  document.getElementById('labels').classList.toggle('hide', !state.labels);
+};
+document.getElementById('btnDemo').onclick = e => { state.demo = !state.demo; e.currentTarget.setAttribute('aria-pressed', state.demo); apply(); };
+document.getElementById('btnRefresh').onclick = load;
+if (new URLSearchParams(location.search).has('demo')) { state.demo = true; document.getElementById('btnDemo').setAttribute('aria-pressed', 'true'); }
+
+load();
+setInterval(rotateBubbles, 3800);
+setInterval(load, 60000);
+window.addEventListener('load', () => { const st = document.getElementById('stage'); st.scrollLeft = (st.scrollWidth - st.clientWidth) / 2; });
+})();
+</script>
+</body>
+</html>

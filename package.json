@@ -1,0 +1,11 @@
+{
+  "name": "odin-office-dashboard",
+  "private": true,
+  "scripts": {
+    "build": "esbuild src/office3d.js --bundle --format=esm --minify --target=es2020 --outfile=assets/office3d.js"
+  },
+  "devDependencies": {
+    "esbuild": "^0.25.0",
+    "three": "^0.187.0"
+  }
+}
