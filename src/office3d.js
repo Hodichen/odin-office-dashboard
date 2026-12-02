@@ -741,7 +741,7 @@ controls.target.set(.2, -.45, .1);
 controls.enableDamping = true; controls.dampingFactor = .08;
 controls.minPolarAngle = .25; controls.maxPolarAngle = 1.18;
 controls.minAzimuthAngle = -1.2; controls.maxAzimuthAngle = 1.2;
-controls.minDistance = 9; controls.maxDistance = 46;
+controls.minDistance = 5; controls.maxDistance = 46;
 controls.zoomSpeed = .8; controls.rotateSpeed = .6; controls.panSpeed = .7;
 controls.update(); controls.saveState();
 controls.addEventListener('change', () => {
@@ -973,7 +973,66 @@ canvas.addEventListener('click', ev => {
   if (downAt && Math.hypot(ev.clientX - downAt[0], ev.clientY - downAt[1]) > 6) return;   // 是拖曳不是點擊
   const b = pickBot(ev); if (b) { openPanel(b.a.id); ev.stopPropagation(); }
 });
-document.getElementById('btnView').onclick = () => controls.reset();
+/* ---------- 看得見的視角控制 ---------- */
+const sph = new THREE.Spherical(), off = new THREE.Vector3();
+let tween = null;
+function flyTo(pos, tgt, fov, ms = 650) {
+  tween = {t0: performance.now(), ms, p0: camera.position.clone(), t0v: controls.target.clone(), f0: camera.fov,
+           p1: new THREE.Vector3(...pos), t1: new THREE.Vector3(...tgt), f1: fov ?? camera.fov};
+}
+function stepTween() {
+  if (!tween) return;
+  const u = Math.min(1, (performance.now() - tween.t0) / tween.ms), e = u < .5 ? 2 * u * u : 1 - Math.pow(-2 * u + 2, 2) / 2;
+  camera.position.lerpVectors(tween.p0, tween.p1, e); controls.target.lerpVectors(tween.t0v, tween.t1, e);
+  camera.fov = lerp(tween.f0, tween.f1, e); camera.updateProjectionMatrix(); syncFov();
+  if (u >= 1) tween = null;
+}
+function orbit(dAz, dPol, zoomK) {
+  off.copy(camera.position).sub(controls.target); sph.setFromVector3(off);
+  sph.theta = Math.max(controls.minAzimuthAngle, Math.min(controls.maxAzimuthAngle, sph.theta + dAz));
+  sph.phi = Math.max(controls.minPolarAngle, Math.min(controls.maxPolarAngle, sph.phi + dPol));
+  sph.radius = Math.max(controls.minDistance, Math.min(controls.maxDistance, sph.radius * zoomK));
+  off.setFromSpherical(sph);
+  flyTo(controls.target.clone().add(off).toArray(), controls.target.toArray(), null, 350);
+}
+const VIEWS = {
+  top:   {pos: [-1.3, 25.5, 24.5], tgt: [.2, -.45, .1], fov: 17},
+  front: {pos: [0, 8, 18.5], tgt: [0, .3, .2], fov: 26},
+  left:  {pos: [-17, 15, 15], tgt: [-.5, -.3, .3], fov: 20},
+  right: {pos: [16, 15, 16], tgt: [.5, -.3, .3], fov: 20},
+  bird:  {pos: [0, 32, 9], tgt: [0, 0, .2], fov: 22}
+};
+const fovEl = document.getElementById('fov');
+function syncFov() { if (fovEl && document.activeElement !== fovEl) fovEl.value = Math.round(camera.fov); }
+document.getElementById('btnView').onclick = () => flyTo(VIEWS.top.pos, VIEWS.top.tgt, VIEWS.top.fov);
+document.querySelectorAll('[data-view]').forEach(b => b.onclick = () => { const v = VIEWS[b.dataset.view]; flyTo(v.pos, v.tgt, v.fov); });
+document.getElementById('zIn').onclick = () => orbit(0, 0, .8);
+document.getElementById('zOut').onclick = () => orbit(0, 0, 1.25);
+document.getElementById('rL').onclick = () => orbit(-.3, 0, 1);
+document.getElementById('rR').onclick = () => orbit(.3, 0, 1);
+document.getElementById('tU').onclick = () => orbit(0, -.15, 1);
+document.getElementById('tD').onclick = () => orbit(0, .15, 1);
+fovEl.oninput = () => { tween = null; camera.fov = +fovEl.value; camera.updateProjectionMatrix(); };
+window.addEventListener('keydown', e => {
+  if (e.target.closest && e.target.closest('input,textarea')) return;
+  if (e.key === '+' || e.key === '=') orbit(0, 0, .85);
+  else if (e.key === '-') orbit(0, 0, 1.18);
+  else if (e.key === 'ArrowLeft') orbit(-.2, 0, 1);
+  else if (e.key === 'ArrowRight') orbit(.2, 0, 1);
+  else if (e.key === 'ArrowUp') orbit(0, -.1, 1);
+  else if (e.key === 'ArrowDown') orbit(0, .1, 1);
+  else return;
+  e.preventDefault();
+});
+// 點兩下：拉近到那個位置
+canvas.addEventListener('dblclick', ev => {
+  const r = canvas.getBoundingClientRect(), ndc = new THREE.Vector2((ev.clientX - r.left) / r.width * 2 - 1, -(ev.clientY - r.top) / r.height * 2 + 1);
+  const ray = new THREE.Raycaster(); ray.setFromCamera(ndc, camera);
+  const hit = new THREE.Vector3(); if (!ray.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0, 1, 0), 0), hit)) return;
+  hit.x = Math.max(-7, Math.min(7, hit.x)); hit.z = Math.max(-4.5, Math.min(4.5, hit.z));
+  const d = camera.position.clone().sub(controls.target).multiplyScalar(.55);
+  flyTo(hit.clone().add(d).toArray(), hit.toArray(), null, 600);
+});
 canvas.addEventListener('mousemove', ev => { canvas.style.cursor = pickBot(ev) ? 'pointer' : 'default'; });
 document.addEventListener('click', e => {
   const t = e.target.closest('[data-id]');
@@ -1038,7 +1097,7 @@ function frame() {
   for (const b of all) b.update(dt, t, all);
   separate(all); separate(all);
   updateBags(dt);
-  controls.update();
+  stepTween(); controls.update();
   if (composer && useAOnow) composer.render(); else renderer.render(scene, camera);
   // 太慢就自動降畫質：先關 AO，再降解析度
   perf.n++; perf.acc += dt;

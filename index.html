@@ -58,6 +58,16 @@ body.ready #loading{opacity:0;pointer-events:none}
 .bbl.pop{animation:bpop .38s cubic-bezier(.3,1.6,.5,1)}
 @keyframes bpop{from{opacity:0;scale:.3}to{opacity:1;scale:1}}
 
+#viewctl{position:absolute;right:14px;bottom:14px;display:flex;flex-direction:column;gap:6px;align-items:flex-end;z-index:3;font-family:var(--font)}
+#viewctl .vrow{display:flex;gap:5px}
+#viewctl button{font:inherit;font-weight:900;font-size:15px;min-width:34px;height:34px;border:0;border-radius:12px;cursor:pointer;color:#43372F;
+  background:linear-gradient(#FFF8EE,#EBD9C2);box-shadow:inset 0 -3px 0 rgba(120,80,50,.18),0 3px 8px rgba(70,40,20,.22)}
+#viewctl .views button{font-size:12.5px;padding:0 9px}
+#viewctl button:active{transform:translateY(1px)}
+#viewctl .fovrow{align-items:center;gap:7px;font-size:12.5px;font-weight:800;color:#43372F;background:rgba(255,248,238,.92);padding:5px 10px;border-radius:12px;box-shadow:0 3px 8px rgba(70,40,20,.18)}
+#viewctl input{width:120px;accent-color:#E0703F}
+@media (max-width:700px){#viewctl{right:8px;bottom:8px}#viewctl .views{display:none}}
+
 .hint{font-size:12px;color:var(--muted);margin:10px 4px 0}
 
 .spot{cursor:pointer}
@@ -132,9 +142,15 @@ body.ready #loading{opacity:0;pointer-events:none}
   </header>
 
   <div class="stage" id="stage">
-    <div id="wrap3d"><canvas id="c3d"></canvas><div id="overlay"></div><div id="loading">黏土小人捏製中…</div></div>
+    <div id="wrap3d"><canvas id="c3d"></canvas><div id="overlay"></div><div id="loading">黏土小人捏製中…</div>
+      <div id="viewctl" aria-label="視角控制">
+        <div class="vrow"><button id="zIn" title="放大（+）">＋</button><button id="zOut" title="縮小（−）">－</button></div>
+        <div class="vrow"><button id="rL" title="向左轉（←）">⟲</button><button id="tU" title="往上看（↑）">▲</button><button id="tD" title="往下看（↓）">▼</button><button id="rR" title="向右轉（→）">⟳</button></div>
+        <div class="vrow views"><button data-view="top">俯瞰</button><button data-view="front">正面</button><button data-view="left">左側</button><button data-view="right">右側</button><button data-view="bird">鳥瞰</button></div>
+        <label class="vrow fovrow">視野　望遠<input id="fov" type="range" min="10" max="45" step="1" value="17"><span>廣</span></label>
+      </div></div>
   </div>
-  <p class="hint">🖱 拖曳旋轉、滾輪縮放、右鍵拖曳平移（手機：單指旋轉、雙指縮放）｜點任何一位 Bot 看詳情｜工作中：走回書桌坐下打字（橘色光圈＋⌨ 泡泡）；閒置：在懶骨頭、會議桌、空地晃來晃去聊天；離線：找位子睡覺 zZ｜每 60 秒自動讀取 status.json</p>
+  <p class="hint">🖱 拖曳旋轉、滾輪縮放、右鍵拖曳平移、點兩下拉近；也可以用右下角按鈕、方向鍵與 +/－（手機：單指旋轉、雙指縮放）｜點任何一位 Bot 看詳情｜工作中：走回書桌坐下打字（橘色光圈＋⌨ 泡泡）；閒置：在懶骨頭、會議桌、空地晃來晃去聊天；離線：找位子睡覺 zZ｜每 60 秒自動讀取 status.json</p>
   <section class="roster" id="roster"></section>
 </div>
 
@@ -166,6 +182,6 @@ body.ready #loading{opacity:0;pointer-events:none}
 ]}
 </script>
 
-<script type="module" src="assets/office3d.js"></script>
+<script type="module" src="assets/office3d.js?v=1796190157"></script>
 </body>
 </html>
