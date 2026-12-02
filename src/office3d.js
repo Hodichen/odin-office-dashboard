@@ -5,6 +5,7 @@ import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { GTAOPass } from 'three/addons/postprocessing/GTAOPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 
 /* ============================== 基本工具 ============================== */
 const rand = (() => { let s = 7; return () => (s = (s * 16807) % 2147483647) / 2147483647; })();
@@ -249,34 +250,43 @@ function desk(id, x, z, chairC, opts = {}) {
   seats.push({id, kind: 'desk', pos: new THREE.Vector3(x + sx, .5, z - .9), rotY: 0, approach: [x + sx + (opts.appR ? 1.6 : -1.75), z - 1.0], name: opts.name || '書桌', glow});
   return g;
 }
-// 懶骨頭會「吃」人：有人坐下就凹陷、四周鼓起包住角色，帶一點回彈
-const bags = [];
+// 懶骨頭：有人坐下時依身體形狀往下凹、四周鼓起，不會跟角色互相穿插
+const bags = [], BAG_SINK = .44;
+const smin = (a, b, k) => { const h = Math.max(k - Math.abs(a - b), 0) / k; return Math.min(a, b) - h * h * k * .25; };
+function landY(s) { return s.kind === 'bag' ? s.bag.topY + .02 : s.kind === 'meet' ? .42 : .5; }
 function deformBag(b) {
-  const p = b.geo.attributes.position, B = b.base, w = b.w;
+  const p = b.geo.attributes.position, B = b.base, pr = b.press, j = b.w - b.press, Yb = b.yb;
   for (let i = 0; i < p.count; i++) {
     const x = B[i * 3], y = B[i * 3 + 1], z = B[i * 3 + 2];
-    const r2 = x * x + (z - .05) * (z - .05), r = Math.sqrt(r2);
-    const up = Math.max(0, y - .25);
-    const dent = Math.exp(-r2 / .2) * up * .55;                       // 中間被坐下去
-    const rim = Math.exp(-((r - .62) * (r - .62)) / .06);             // 外圈鼓起
-    const k = 1 + .085 * w * rim + .03 * w;
-    p.setXYZ(i, x * k, y - w * dent + w * rim * .05 * up - w * .04 * up, z * k);
+    const dz = z - b.cz, r = Math.hypot(x, dz), up = Math.max(0, y - .3);
+    // 被擠開的黏土堆到外圈
+    const rim = Math.exp(-((r - .7) * (r - .7)) / .05) * Math.min(1, up * 5);
+    const k = 1 + (.07 * pr + .18 * j) * rim;
+    let ny = y + (pr * .07 + j * .2) * rim * Math.min(1, up * 4);
+    // 身體佔住的地方不能有黏土：前面多留一條放腳的空間
+    if (Yb < 9) {
+      const front = dz > 0 ? Math.min(1, dz / .3) : 0;
+      const rIn = .3 + .1 * front, rOut = .62 + .12 * front;
+      const q = Math.min(1, Math.max(0, (r - rIn) / (rOut - rIn)));
+      const allow = Yb - .035 + q * q * (3 - 2 * q) * .42;
+      ny = smin(ny, allow, .12);
+    }
+    p.setXYZ(i, x * k, ny, z * k);
   }
   p.needsUpdate = true; b.geo.computeVertexNormals();
 }
 function updateBags(dt) {
   for (const b of bags) {
-    // 彈簧：坐下時往下沉還會晃一下
     for (let left = Math.min(dt, .5); left > 0; left -= .008) {
-      const h = Math.min(.008, left), acc = (b.target - b.w) * 70 - b.vel * 9;
+      const h = Math.min(.008, left), acc = (b.press - b.w) * 70 - b.vel * 7;
       b.vel += acc * h; b.w += b.vel * h;
     }
-    b.w = Math.max(-.3, Math.min(1.4, b.w));
-    if (Math.abs(b.w - b.shown) > .002) { deformBag(b); b.shown = b.w; }
+    const sig = b.press.toFixed(3) + '|' + b.w.toFixed(3) + '|' + (b.yb < 9 ? b.yb.toFixed(3) : 'x');
+    if (sig !== b.sig) { deformBag(b); b.sig = sig; }
   }
 }
 function beanBag(id, x, z, color, rotY = 0, name) {
-  const geo = new THREE.SphereGeometry(.78, 48, 32), p = geo.attributes.position, v = new THREE.Vector3();
+  const geo = new THREE.SphereGeometry(.78, 80, 56), p = geo.attributes.position, v = new THREE.Vector3();
   for (let i = 0; i < p.count; i++) {
     v.fromBufferAttribute(p, i);
     let y = v.y * .62;
@@ -291,7 +301,8 @@ function beanBag(id, x, z, color, rotY = 0, name) {
   mesh(geo, clay(color, {bump: 2.6, rough: .95}), 0, 0, 0, g);
   addCirc(x, z, .7);
   const dir = new THREE.Vector3(Math.sin(rotY), 0, Math.cos(rotY));
-  const bag = {geo, base: Float32Array.from(p.array), w: 0, vel: 0, target: 0, shown: -1};
+  const bag = {geo, base: Float32Array.from(p.array), w: 0, vel: 0, press: 0, yb: 99, cz: -.08, sig: ''};
+  { let top = 0; for (let i = 0; i < p.count; i++) { const bx = p.getX(i), bz = p.getZ(i) + .08; if (bx * bx + bz * bz < .35 * .35) top = Math.max(top, p.getY(i)); } bag.topY = top; }
   bags.push(bag);
   seats.push({id, kind: 'bag', pos: new THREE.Vector3(x - dir.x * .08, .5, z - dir.z * .08), rotY, approach: [x + dir.x * 1.15, z + dir.z * 1.15], name, bag});
 }
@@ -356,7 +367,7 @@ function sideTable(x, z) {
 /* ---------- 擺設（對照參考圖） ---------- */
 bookshelf(-6.6, Z0 + .35, 2.3, 2.3, .6);
 bookshelf(-2.75, Z0 + .35, 1.7, 2.1, .6);
-bookshelf(1.05, Z0 + .35, 1.9, 2.5, .6, 0, 4);
+bookshelf(2.05, Z0 + .35, 1.8, 2.5, .6, 0, 4);
 bookshelf(-X0 - .35, -2.7, 1.6, 2.2, .55, -Math.PI / 2);
 plant(X0 + .75, -2.8, 1.2);
 plant(5.3, Z0 + .65, 1.3);
@@ -393,7 +404,7 @@ succulent(statics, 2.05, 1.25, 4.25, 1.6);
 succulent(statics, 2.85, 0, 4.7, 1.8);
 
 /* ============================== 導航（格子 A*）============================== */
-const CELL = .2, GX = Math.round(W / CELL), GZ = Math.round(D / CELL), PAD = .32;
+const CELL = .2, GX = Math.round(W / CELL), GZ = Math.round(D / CELL), PAD = .46;
 const grid = new Uint8Array(GX * GZ);
 const toCell = (x, z) => [Math.max(0, Math.min(GX - 1, Math.floor((x - X0) / CELL))), Math.max(0, Math.min(GZ - 1, Math.floor((z - Z0) / CELL)))];
 const toWorld = (i, j) => [X0 + (i + .5) * CELL, Z0 + (j + .5) * CELL];
@@ -525,7 +536,7 @@ class Bot {
     // 工作中光圈
     this.ring = new THREE.Mesh(new THREE.TorusGeometry(.7, .04, 8, 48), new THREE.MeshBasicMaterial({color: '#FF8A4C', transparent: true, opacity: .9}));
     this.ring.rotation.x = Math.PI / 2; this.ring.visible = false; scene.add(this.ring);
-    this.pos = new THREE.Vector3(); this.heading = 0; this.path = []; this.target = null; this.pose = 'stand'; this.sitT = 0;
+    this.pos = new THREE.Vector3(); this.heading = 0; this.path = []; this.target = null; this.sitT = 0; this.phase = 'idle'; this.curSeat = null; this.greet = null; this.greetCD = 0;
     this.t0 = rand() * 10; this.idleHeading = (rand() - .5) * .9; this.nextWander = performance.now() + 12000 + rand() * 30000;
     this.applyStatusLook();
   }
@@ -533,75 +544,155 @@ class Bot {
     const off = this.a.status === 'offline';
     this.mat.color.set(off ? new THREE.Color(this.color).lerp(new THREE.Color('#B9B2AA'), .65) : this.color);
   }
+  // 目前坐著（或正在坐下）時，要先起身、跳下來才能走
+  get seated() { return this.phase === 'sitting' || this.phase === 'hopIn' || this.phase === 'rising'; }
   goTo(target, instant) {
+    const prev = this.target;
     this.target = target;
-    const dest = target.seat ? [target.seat.pos.x, target.seat.pos.z] : target.spot;
     if (instant) {
+      const dest = target.seat ? [target.seat.pos.x, target.seat.pos.z] : target.spot;
       this.pos.set(dest[0], 0, dest[1]); this.path = [];
-      this.heading = target.seat ? target.seat.rotY : this.idleHeading; this.sitT = target.seat ? 1 : 0;
+      this.heading = target.seat ? target.seat.rotY : this.idleHeading;
+      this.phase = target.seat ? 'sitting' : 'idle'; this.sitT = target.seat ? 1 : 0; this.curSeat = target.seat || null;
       return;
     }
-    const start = [this.pos.x, this.pos.z];
-    // 先站起來，再走到座位旁邊，最後滑進座位
-    const via = target.seat ? target.seat.approach : dest;
-    const leave = this.seatLeave || null;
-    this.path = [...(leave ? [leave] : []), ...findPath(leave || start, via)];
-    if (target.seat) this.path.push(dest);
-    this.seatLeave = null;
-  }
-  update(dt, t) {
-    const walking = this.path.length > 0;
-    if (walking) {
-      if (this.sitT > 0) { this.sitT = Math.max(0, this.sitT - dt * 3); }
-      else {
-        const p = this.path[0], dx = p[0] - this.pos.x, dz = p[1] - this.pos.z, d = Math.hypot(dx, dz), step = 1.25 * dt;
-        if (d <= step) { this.pos.x = p[0]; this.pos.z = p[1]; this.path.shift(); }
-        else { this.pos.x += dx / d * step; this.pos.z += dz / d * step; }
-        if (d > .01) { const h = Math.atan2(dx, dz); let dh = h - this.heading; dh = Math.atan2(Math.sin(dh), Math.cos(dh)); this.heading += dh * Math.min(1, dt * 10); }
-        if (!this.path.length && this.target && this.target.seat) this.seatLeave = this.target.seat.approach;
-      }
-    } else if (this.target && !this.target.seat) {
-      let dh = this.idleHeading - this.heading; dh = Math.atan2(Math.sin(dh), Math.cos(dh)); this.heading += dh * Math.min(1, dt * 4);
-    } else if (this.target && this.target.seat) {
-      this.sitT = Math.min(1, this.sitT + dt * 3);
-      let dh = this.target.seat.rotY - this.heading; dh = Math.atan2(Math.sin(dh), Math.cos(dh)); this.heading += dh * Math.min(1, dt * 8);
+    if (this.curSeat && (this.phase === 'sitting' || this.phase === 'hopIn')) {
+      if (target.seat && target.seat === this.curSeat) return;
+      this.phase = 'rising'; this.path = []; return;           // 起身後再出發（見 update）
     }
-    const st = this.a.status, seat = !walking && this.target && this.target.seat;
-    const kind = seat ? this.target.seat.kind : null;
-    const tt = t + this.t0;
-    // 位置與高度
-    const bagSeat = this.target && this.target.seat && this.target.seat.bag;
-    if (bagSeat) bagSeat.target = Math.max(bagSeat.target, this.sitT * (this.path.length ? 0 : 1));
-    const sitH = seat ? this.target.seat.pos.y - (bagSeat ? Math.max(0, bagSeat.w) * .2 : 0) : 0;
-    const standLift = .17 * CH;
-    const y = lerp(standLift, sitH, this.sitT);
+    if (this.phase === 'rising' || this.phase === 'hopOut') return;  // 跳下來之後自動前往新目標
+    this.planPath();
+  }
+  planPath() {
+    const t = this.target, via = t.seat ? t.seat.approach : t.spot;
+    this.path = findPath([this.pos.x, this.pos.z], via);
+    this.phase = 'walk';
+  }
+  startHop(from, to, y0, y1, h, dur, next) { this.hop = {from, to, y0, y1, h, u: 0, dur, next}; }
+  update(dt, t, others) {
+    const st = this.a.status, tt = t + this.t0, standY = .17 * CH;
+    let y = standY, walkingAnim = false;
+    // ---------- 打招呼：停下來、轉向對方 ----------
+    if (this.greet) {
+      if (performance.now() > this.greet.until) { this.greet = null; }
+      else {
+        const o = this.greet.other; const h = Math.atan2(o.pos.x - this.pos.x, o.pos.z - this.pos.z);
+        let dh = h - this.heading; dh = Math.atan2(Math.sin(dh), Math.cos(dh)); this.heading += dh * Math.min(1, dt * 8);
+      }
+    }
+    // ---------- 狀態機 ----------
+    const seat = this.curSeat;
+    switch (this.phase) {
+      case 'walk': {
+        if (this.greet) break;
+        if (!this.path.length) {
+          if (this.target && this.target.seat) {
+            const s = this.target.seat; this.curSeat = s;
+            this.phase = 'hopIn';
+            this.startHop([this.pos.x, this.pos.z], [s.pos.x, s.pos.z], standY, landY(s), s.kind === 'bag' ? .55 : .35, .6);
+          } else this.phase = 'idle';
+          break;
+        }
+        walkingAnim = true;
+        const p = this.path[0]; let dx = p[0] - this.pos.x, dz = p[1] - this.pos.z; const d = Math.hypot(dx, dz), step = 1.25 * dt;
+        if (d <= step) { this.pos.x = p[0]; this.pos.z = p[1]; this.path.shift(); break; }
+        dx /= d; dz /= d;
+        // 閃開旁邊的人（不穿過彼此）
+        let px = 0, pz = 0;
+        for (const o of others) {
+          if (o === this) continue;
+          const ox = this.pos.x - o.pos.x, oz = this.pos.z - o.pos.z, od = Math.hypot(ox, oz);
+          if (od < 1.0 && od > .001) { const k = (1.0 - od) / od; px += ox * k; pz += oz * k; }
+        }
+        let mx = dx + px * 1.6, mz = dz + pz * 1.6; const ml = Math.hypot(mx, mz) || 1; mx /= ml; mz /= ml;
+        const nx = this.pos.x + mx * step, nz = this.pos.z + mz * step;
+        const [ci, cj] = toCell(nx, nz);
+        if (free(ci, cj)) { this.pos.x = nx; this.pos.z = nz; } else { this.pos.x += dx * step; this.pos.z += dz * step; }
+        const h = Math.atan2(mx, mz); let dh = h - this.heading; dh = Math.atan2(Math.sin(dh), Math.cos(dh)); this.heading += dh * Math.min(1, dt * 10);
+        break;
+      }
+      case 'hopIn': case 'hopOut': {
+        const H = this.hop; H.u = Math.min(1, H.u + dt / H.dur);
+        const u = H.u, e = u * u * (3 - 2 * u);
+        this.pos.x = lerp(H.from[0], H.to[0], e); this.pos.z = lerp(H.from[1], H.to[1], e);
+        y = lerp(H.y0, H.y1, e) + Math.sin(Math.PI * u) * H.h;
+        const want = this.phase === 'hopIn' ? seat.rotY : Math.atan2(H.to[0] - H.from[0], H.to[1] - H.from[1]);
+        let dh = want - this.heading; dh = Math.atan2(Math.sin(dh), Math.cos(dh)); this.heading += dh * Math.min(1, dt * 9);
+        this.sitT = this.phase === 'hopIn' ? 0 : 0;
+        if (u >= 1) {
+          if (this.phase === 'hopIn') { this.phase = 'sitting'; this.sitT = 0; }
+          else { this.curSeat = null; this.planPath(); }
+        }
+        break;
+      }
+      case 'sitting': {
+        this.sitT = Math.min(1, this.sitT + dt * 2.2);
+        let dh = seat.rotY - this.heading; dh = Math.atan2(Math.sin(dh), Math.cos(dh)); this.heading += dh * Math.min(1, dt * 8);
+        break;
+      }
+      case 'rising': {
+        this.sitT = Math.max(0, this.sitT - dt * 2.6);
+        if (this.sitT <= 0) {
+          this.phase = 'hopOut';
+          this.startHop([this.pos.x, this.pos.z], seat.approach, landY(seat), standY, seat.kind === 'bag' ? .45 : .3, .55);
+        }
+        break;
+      }
+      default: { // idle 站著
+        if (!this.greet) { let dh = this.idleHeading - this.heading; dh = Math.atan2(Math.sin(dh), Math.cos(dh)); this.heading += dh * Math.min(1, dt * 4); }
+      }
+    }
+    // ---------- 高度：坐著時跟著懶骨頭陷下去 ----------
+    const sitting = this.phase === 'sitting' || this.phase === 'rising';
+    if (sitting) {
+      const s = seat, e = 1 - Math.pow(1 - this.sitT, 3);
+      if (s.kind === 'bag') {
+        const bag = s.bag, jig = bag.w - bag.press;       // 彈簧回彈
+        y = lerp(landY(s), BAG_SINK, e) - jig * .12;
+        bag.press = Math.max(bag.press, this.sitT); bag.yb = Math.min(bag.yb, y);
+      } else y = landY(s);
+    } else if (this.phase === 'hopIn' || this.phase === 'hopOut') {
+      if (seat && seat.bag) { seat.bag.yb = Math.min(seat.bag.yb, y); }
+    }
     this.root.position.set(this.pos.x, y, this.pos.z);
     this.root.rotation.y = this.heading;
-    // 姿勢
+    // ---------- 姿勢 ----------
     let bob = 0, sq = 0, tiltX = 0, tiltZ = 0;
-    const L = this.legs, A = this.arms;
-    if (walking && this.sitT === 0) {
+    const L = this.legs, A = this.arms, kind = sitting && seat ? seat.kind : null;
+    const hopping = this.phase === 'hopIn' || this.phase === 'hopOut';
+    if (walkingAnim) {
       const ph = tt * 9;
       bob = Math.abs(Math.sin(ph)) * .05;
       L[0].rotation.x = Math.sin(ph) * .6; L[1].rotation.x = -Math.sin(ph) * .6;
       A[0].rotation.x = -Math.sin(ph) * .5; A[1].rotation.x = Math.sin(ph) * .5;
       A[0].rotation.z = -.45; A[1].rotation.z = .45;
       tiltX = .06;
+    } else if (hopping) {
+      const u = this.hop.u;
+      L[0].rotation.x = L[1].rotation.x = -.9 * Math.sin(Math.PI * u);
+      A[0].rotation.x = A[1].rotation.x = -.4; A[0].rotation.z = -1.0 * Math.sin(Math.PI * u) - .45; A[1].rotation.z = 1.0 * Math.sin(Math.PI * u) + .45;
+      sq = -Math.sin(Math.PI * u) * .06;
     } else {
-      const s = this.sitT;
-      L[0].rotation.x = L[1].rotation.x = lerp(0, -1.45, s);
-      if (st === 'busy' && seat) {
+      const s = sitting ? this.sitT : 0;
+      L[0].rotation.x = L[1].rotation.x = lerp(0, kind === 'bag' ? -1.3 : -1.45, s);
+      if (this.greet) {
+        // 揮手 / 擊掌
+        const k = Math.sin(tt * 14) * .35;
+        A[0].rotation.x = -.2; A[0].rotation.z = -.45;
+        A[1].rotation.x = this.greet.five ? -1.7 : -2.5 + k; A[1].rotation.z = this.greet.five ? .9 : .75;
+        sq = Math.sin(tt * 6) * .03;
+      } else if (st === 'busy' && sitting) {
         const k = Math.sin(tt * 18) * .12;
         A[0].rotation.x = -1.15 + k; A[1].rotation.x = -1.15 - k; A[0].rotation.z = -.15; A[1].rotation.z = .15;
         bob = Math.abs(Math.sin(tt * 9)) * .008;
       } else if (st === 'offline') {
-        A[0].rotation.x = A[1].rotation.x = -.3; A[0].rotation.z = -.25; A[1].rotation.z = .25;
-        tiltX = .22 * s; tiltZ = .1 * s; sq = Math.sin(tt * 1.2) * .02;
+        A[0].rotation.x = A[1].rotation.x = -.5; A[0].rotation.z = -.2; A[1].rotation.z = .2;
+        tiltX = (kind === 'bag' ? .1 : .22) * s; tiltZ = .08 * s; sq = Math.sin(tt * 1.2) * .015;
       } else if (kind === 'bag') {
-        A[0].rotation.x = A[1].rotation.x = -.6; A[0].rotation.z = -.5; A[1].rotation.z = .5;
-        tiltX = -.18 * s; sq = Math.sin(tt * 1.7) * .025 + (bagSeat ? Math.max(0, bagSeat.w) * .06 : 0);
+        // 手放在肚子上，不會插進懶骨頭
+        A[0].rotation.x = A[1].rotation.x = -.95; A[0].rotation.z = -.12; A[1].rotation.z = .12;
+        tiltX = -.08 * s; sq = Math.sin(tt * 1.7) * .015;
       } else {
-        // 站著或坐著聊天：偶爾揮手
         const wave = Math.max(0, Math.sin(tt * .7)) > .97;
         A[0].rotation.x = -.15 * s; A[1].rotation.x = wave ? -2.4 + Math.sin(tt * 14) * .3 : -.15 * s;
         A[0].rotation.z = -.45; A[1].rotation.z = wave ? .7 : .45;
@@ -611,15 +702,15 @@ class Bot {
     this.hip.position.y = bob;
     this.hip.scale.set(1 + sq, 1 - sq, 1 + sq);
     this.hip.rotation.set(tiltX, 0, tiltZ);
-    // 眨眼 / 睡覺
     const blink = (tt % 5.3) < .12;
-    const closed = st === 'offline';
-    this.eyes.forEach(e => e.scale.y = closed ? .18 : blink ? .15 : 1.1);
-    this.ring.visible = st === 'busy' && !!seat && this.sitT > .9;
-    if (this.ring.visible) { this.ring.position.set(this.pos.x, .04, this.pos.z); const k = 1 + (tt * .8 % 1) * .3; this.ring.scale.set(k, k, k); this.ring.material.opacity = .9 * (1 - (tt * .8 % 1)); }
-    if (seat && seat.glow) {}
-    if (this.target && this.target.seat && this.target.seat.glow) this.target.seat.glow.material.opacity = st === 'busy' && seat ? .55 + Math.sin(tt * 3) * .1 : 0;
+    this.eyes.forEach(e => e.scale.y = st === 'offline' ? .18 : blink ? .15 : 1.1);
+    const working = st === 'busy' && sitting && this.sitT > .9;
+    this.ring.visible = working;
+    if (working) { this.ring.position.set(this.pos.x, .04, this.pos.z); const k = 1 + (tt * .8 % 1) * .3; this.ring.scale.set(k, k, k); this.ring.material.opacity = .9 * (1 - (tt * .8 % 1)); }
+    if (seat && seat.glow) seat.glow.material.opacity = working ? .55 + Math.sin(tt * 3) * .1 : 0;
+    // 起身跳下後若還沒有新的目的地，就前往原本設定的目標
   }
+  get path_() { return this.path; }
   headWorld(v) { return v.set(this.pos.x, this.root.position.y + (1.18 + (accessoryFor(this.a) ? .1 : 0)) * CH, this.pos.z); }
 }
 
@@ -635,7 +726,7 @@ const fill = new THREE.DirectionalLight('#FFD3A6', .4); fill.position.set(9, 6, 
 const ASPECT = 1271 / 732;
 const camera = new THREE.PerspectiveCamera(17, ASPECT, .5, 160);
 camera.position.set(-1.3, 25.5, 24.5);
-camera.lookAt(.2, -.45, .1);
+
 
 const canvas = document.getElementById('c3d');
 const renderer = new THREE.WebGLRenderer({canvas, antialias: true, powerPreference: 'high-performance', preserveDrawingBuffer: false});
@@ -644,6 +735,18 @@ renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap;
 renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.0;
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 let composer = null, gtao = null;
+// 視角：拖曳旋轉、滾輪/雙指縮放、右鍵平移（有範圍限制）
+const controls = new OrbitControls(camera, canvas);
+controls.target.set(.2, -.45, .1);
+controls.enableDamping = true; controls.dampingFactor = .08;
+controls.minPolarAngle = .25; controls.maxPolarAngle = 1.18;
+controls.minAzimuthAngle = -1.2; controls.maxAzimuthAngle = 1.2;
+controls.minDistance = 9; controls.maxDistance = 46;
+controls.zoomSpeed = .8; controls.rotateSpeed = .6; controls.panSpeed = .7;
+controls.update(); controls.saveState();
+controls.addEventListener('change', () => {
+  const T = controls.target; T.x = Math.max(-7, Math.min(7, T.x)); T.z = Math.max(-4.5, Math.min(4.5, T.z)); T.y = Math.max(-1, Math.min(1.5, T.y));
+});
 const params = new URLSearchParams(location.search);
 const useAO = !params.has('noao') && !/Mobi|Android/i.test(navigator.userAgent);
 function setupComposer(w, h) {
@@ -715,7 +818,7 @@ function assignAll(instant) {
 }
 function wander(now) {
   for (const b of bots.values()) {
-    if (b.a.status !== 'idle' || b.path.length || now < b.nextWander) continue;
+    if (b.a.status !== 'idle' || !(b.phase === 'idle' || b.phase === 'sitting') || b.greet || now < b.nextWander) continue;
     b.nextWander = now + 18000 + rand() * 40000;
     if (rand() < .45) continue;
     const t = chooseTarget(b); claim(tKey(t), b); b.goTo(t); bubbleText.delete(b.a.id);
@@ -733,7 +836,7 @@ function pickText(a) {
   return pool[Math.floor(rand() * pool.length)] || '…';
 }
 function rotateBubbles() {
-  const c = [...bots.values()].filter(b => !b.path.length);
+  const c = [...bots.values()].filter(b => b.phase === 'idle' || b.phase === 'sitting');
   const busy = c.filter(b => b.a.status === 'busy'), off = c.filter(b => b.a.status === 'offline');
   const idle = c.filter(b => b.a.status === 'idle').sort(() => rand() - .5).slice(0, 5);
   const want = new Set([...busy, ...off, ...idle].map(b => b.a.id));
@@ -761,7 +864,7 @@ function drawOverlay() {
     if (u.lab !== lab) { u.label.innerHTML = lab; u.lab = lab; }
     u.label.style.transform = `translate(${fx}px,${fy}px) translate(-50%,0)`;
     u.label.style.display = state.labels ? '' : 'none';
-    const txt = shown.has(b.a.id) && !b.path.length ? bubbleText.get(b.a.id) : '';
+    const txt = b.greet ? greetText.get(b.a.id) : (shown.has(b.a.id) && (b.phase === 'idle' || b.phase === 'sitting') ? bubbleText.get(b.a.id) : '');
     let vis = false;
     if (txt) {
       const w = u.bubble.offsetWidth || 120, h = 34, r = {x: hx - w / 2, y: hy - h - 14, w, h};
@@ -778,7 +881,7 @@ function drawOverlay() {
 /* ============================== 面板 / 頁首 / 名冊 ============================== */
 function rel(t) { const ms = Date.now() - Date.parse(t); if (!isFinite(ms)) return '—'; const m = Math.round(ms / 60000); if (m < 1) return '剛剛'; if (m < 60) return m + ' 分鐘前'; const h = Math.floor(m / 60); if (h < 24) return h + ' 小時前'; return Math.floor(h / 24) + ' 天前'; }
 const fmt = t => { const d = new Date(t); return isNaN(d) ? '—' : d.toLocaleString('zh-TW', {month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false}); };
-function whereText(b) { if (!b) return '—'; if (b.path.length) return '走動中'; if (b.target && b.target.seat) return b.target.seat.name; return '站著聊天'; }
+function whereText(b) { if (!b) return '—'; if (b.greet) return '跟 ' + b.greet.other.a.name + ' 打招呼'; if (b.phase === 'walk' || b.phase.startsWith('hop') || b.phase === 'rising') return '走動中'; if (b.curSeat) return b.curSeat.name; return '站著聊天'; }
 function openPanel(id) {
   const a = state.agents.find(x => x.id === id); if (!a) return;
   state.sel = id;
@@ -864,7 +967,13 @@ function pickBot(ev) {
   }
   return best;
 }
-canvas.addEventListener('click', ev => { const b = pickBot(ev); if (b) { openPanel(b.a.id); ev.stopPropagation(); } });
+let downAt = null;
+canvas.addEventListener('pointerdown', ev => { downAt = [ev.clientX, ev.clientY]; });
+canvas.addEventListener('click', ev => {
+  if (downAt && Math.hypot(ev.clientX - downAt[0], ev.clientY - downAt[1]) > 6) return;   // 是拖曳不是點擊
+  const b = pickBot(ev); if (b) { openPanel(b.a.id); ev.stopPropagation(); }
+});
+document.getElementById('btnView').onclick = () => controls.reset();
 canvas.addEventListener('mousemove', ev => { canvas.style.cursor = pickBot(ev) ? 'pointer' : 'default'; });
 document.addEventListener('click', e => {
   const t = e.target.closest('[data-id]');
@@ -878,6 +987,44 @@ document.getElementById('btnDemo').onclick = e => { state.demo = !state.demo; e.
 document.getElementById('btnRefresh').onclick = load;
 if (params.has('demo')) { state.demo = true; document.getElementById('btnDemo').setAttribute('aria-pressed', 'true'); }
 
+/* ============================== 路過打招呼 ============================== */
+const CHATS = [['嗨！', '嗨嗨！'], ['早安～', '早安！'], ['辛苦啦！', '你也是！'], ['最近好嗎？', '還不錯！'], ['一起喝咖啡？', '好啊～'], ['加油！', '謝啦～'], ['哈囉～', '哈囉！'], ['你今天好可愛', '嘿嘿～'], ['去哪？', '倒杯水～']];
+const greetText = new Map();
+function greetings(all, now) {
+  for (let i = 0; i < all.length; i++) for (let k = i + 1; k < all.length; k++) {
+    const a = all[i], b = all[k];
+    if (a.greet || b.greet || now < a.greetCD || now < b.greetCD) continue;
+    if (a.a.status === 'offline' || b.a.status === 'offline') continue;
+    const aw = a.phase === 'walk', bw = b.phase === 'walk';
+    if (!aw && !bw) continue;                                   // 至少一個在走路
+    if ((!aw && a.phase !== 'idle') || (!bw && b.phase !== 'idle')) continue;
+    if (Math.hypot(a.pos.x - b.pos.x, a.pos.z - b.pos.z) > 1.45) continue;
+    if (rand() > .5) { a.greetCD = b.greetCD = now + 6000; continue; }  // 不是每次都打招呼
+    const dur = (a.a.status === 'busy' || b.a.status === 'busy') ? 1400 : 2400, five = rand() < .35;
+    a.greet = {other: b, until: now + dur, five}; b.greet = {other: a, until: now + dur, five};
+    a.greetCD = b.greetCD = now + 25000;
+    const c = five ? ['擊掌！', '耶！'] : CHATS[Math.floor(rand() * CHATS.length)];
+    greetText.set(a.a.id, c[0]); greetText.set(b.a.id, c[1]);
+  }
+}
+
+// 身體不重疊：站著/走路的人互相推開，也會被坐著的人推開
+function separate(all) {
+  const MIN = .98;
+  for (let i = 0; i < all.length; i++) for (let k = i + 1; k < all.length; k++) {
+    const a = all[i], b = all[k];
+    const ma = a.phase === 'walk' || a.phase === 'idle', mb = b.phase === 'walk' || b.phase === 'idle';
+    if (!ma && !mb) continue;
+    let dx = b.pos.x - a.pos.x, dz = b.pos.z - a.pos.z, d = Math.hypot(dx, dz);
+    if (d >= MIN) continue;
+    if (d < 1e-4) { dx = rand() - .5; dz = rand() - .5; d = Math.hypot(dx, dz); }
+    dx /= d; dz /= d;
+    const push = MIN - d, sa = ma && mb ? push / 2 : ma ? push : 0, sb = ma && mb ? push / 2 : mb ? push : 0;
+    const mv = (o, s, sx, sz) => { if (!s) return; const nx = o.pos.x + sx * s, nz = o.pos.z + sz * s, [ci, cj] = toCell(nx, nz); if (free(ci, cj)) { o.pos.x = nx; o.pos.z = nz; } };
+    mv(a, sa, -dx, -dz); mv(b, sb, dx, dz);
+  }
+}
+
 /* ============================== 主迴圈 ============================== */
 const timer = new THREE.Timer(); timer.connect(document);
 const SPEEDUP = +(params.get('speed') || 1);
@@ -885,9 +1032,13 @@ let ovT = 0, useAOnow = true; const perf = {n: 0, acc: 0};
 function frame() {
   timer.update(); const dt = Math.min(.05, timer.getDelta()) * SPEEDUP, t = timer.getElapsed() * SPEEDUP, now = performance.now() * SPEEDUP;
   wander(now);
-  for (const bg of bags) bg.target = 0;
-  for (const b of bots.values()) b.update(dt, t);
+  for (const bg of bags) { bg.press = 0; bg.yb = 99; }
+  const all = [...bots.values()];
+  greetings(all, now);
+  for (const b of all) b.update(dt, t, all);
+  separate(all); separate(all);
   updateBags(dt);
+  controls.update();
   if (composer && useAOnow) composer.render(); else renderer.render(scene, camera);
   // 太慢就自動降畫質：先關 AO，再降解析度
   perf.n++; perf.acc += dt;
@@ -901,4 +1052,4 @@ resize();
 load().then(() => { requestAnimationFrame(frame); document.body.classList.add('ready'); });
 setInterval(rotateBubbles, 4500);
 setInterval(load, 60000);
-window.__odin = {scene, camera, bots, seats, HANGOUTS, findPath, nearestFree, toWorld};
+window.__odin = {scene, camera, bots, seats, HANGOUTS, findPath, nearestFree, toWorld, controls, bags};
