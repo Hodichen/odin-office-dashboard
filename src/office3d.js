@@ -1234,5 +1234,7 @@ function frame() {
 resize();
 load().then(() => { requestAnimationFrame(frame); document.body.classList.add('ready'); });
 setInterval(rotateBubbles, 4500);
-setInterval(load, 60000);
+// 連結 GitHub 的電腦：每 10 秒直接問 GitHub（不用等網站部署）；沒連結：每 30 秒讀網站上的檔案
+let pollT = 0;
+setInterval(() => { pollT += 5; if (document.hidden) return; if (pollT >= (ghToken() ? 10 : 30)) { pollT = 0; load(); } }, 5000);
 window.__odin = {scene, camera, bots, seats, HANGOUTS, findPath, nearestFree, toWorld, controls, bags};
