@@ -928,11 +928,11 @@ function renderChrome() {
   if (!busy.length && !off.length) v = `${n} 位 Bot 全部閒置，大家在辦公室裡晃來晃去聊天。`;
   else if (busy.length) v = `${busy.length} 位工作中：${busy.slice(0, 4).map(a => a.name).join('、')}${busy.length > 4 ? ' 等' : ''}｜${idle.length} 位閒置${off.length ? `｜${off.length} 位離線` : ''}`;
   else v = `沒有人在工作｜${idle.length} 位閒置｜${off.length} 位離線`;
-  const ageMin = (Date.now() - Date.parse(state.data.updatedAt)) / 60000, planned = A.some(a => a.busyUntil && Date.parse(a.busyUntil) > Date.now()), stale = !state.demo && !planned && !(ageMin < 15);
+  const ageMin = (Date.now() - Date.parse(state.data._newest || state.data.updatedAt)) / 60000, planned = A.some(a => a.busyUntil && Date.parse(a.busyUntil) > Date.now()), stale = !state.demo && !planned && !(ageMin < 15);
   const vEl = document.getElementById('verdict');
   vEl.textContent = (state.demo ? '【示範】' : '') + (stale ? `⚠ 狀態資料停在 ${fmt(state.data.updatedAt)}（${rel(state.data.updatedAt)}），畫面不是即時狀態` : v);
   vEl.classList.toggle('stale', stale);
-  document.getElementById('meta').textContent = `資料更新：${fmt(state.data.updatedAt)}（${rel(state.data.updatedAt)}）${stale ? '｜Bot 不會自己回報：按「🔑 連結 GitHub」後點 Bot 就能更新' : ''}${state.fromFallback ? '｜讀不到 status.json，顯示內建資料' : ''}`;
+  document.getElementById('meta').textContent = `資料更新：${fmt(state.data._newest || state.data.updatedAt)}（${rel(state.data._newest || state.data.updatedAt)}）${stale ? '｜Bot 還沒回報：請在 Grok 連上 GitHub 並貼上 README 的「Bot 指令」' : ''}${state.fromFallback ? '｜讀不到 status.json，顯示內建資料' : ''}`;
   document.getElementById('pills').innerHTML =
     `<span class="pill"><span class="dot d-busy"></span>工作中 <b>${busy.length}</b></span>` +
     `<span class="pill"><span class="dot d-idle"></span>閒置 <b>${idle.length}</b></span>` +
@@ -947,14 +947,69 @@ function renderChrome() {
 
 /* ============================== 資料 ============================== */
 const rndI = i => { const x = Math.sin(i * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); };
+/* ---------- 每個 Bot 自己的狀態小檔：status/<名字>.json（Bot 用 Grok 的 GitHub 連接器寫）---------- */
+const slug = n => String(n || '').toUpperCase().replace(/[^A-Z0-9]+/g, '-').replace(/^-|-$/g, '');
+const overrides = new Map();   // slug -> {status, activity, until, at}
+function toStatus(v) {
+  const t = String(v || '').toLowerCase();
+  if (/busy|work|工作|忙|處理|進行|執行|規劃|研究|分析/.test(t)) return 'busy';
+  if (/off|離線|下線|休息中/.test(t)) return 'offline';
+  if (/idle|閒|完成|done|free|待命|空/.test(t)) return 'idle';
+  return null;
+}
+function parseOverride(txt) {
+  if (!txt) return null;
+  let o = null;
+  try { o = JSON.parse(txt.replace(/^\uFEFF/, '').replace(/^```(json)?|```$/gm, '')); } catch (e) {
+    // 寫壞的 JSON 也盡量讀：抓 "key": "value"
+    o = {}; for (const m of txt.matchAll(/"?(status|activity|until|at|updatedAt)"?\s*[:：]\s*"([^"]*)"/g)) o[m[1]] = m[2];
+  }
+  if (!o) return null;
+  const st = toStatus(o.status); if (!st) return null;
+  const fixTime = v => { if (!v) return null; if (/^\d{1,2}:\d{2}$/.test(v)) { const d = new Date(); const [h, m] = v.split(':'); d.setHours(+h, +m, 0, 0); return d.toISOString(); } return isNaN(Date.parse(v)) ? null : v; };
+  return {status: st, activity: o.activity || o.task || '', until: fixTime(o.until || o.busyUntil), at: fixTime(o.at || o.updatedAt || o.time) || null};
+}
+async function loadOverrides(agents) {
+  const tok = ghToken();
+  if (tok) {
+    // 有連結 GitHub：直接讀 API，不用等網站重新部署
+    try {
+      const r = await fetch(`https://api.github.com/repos/${GH.repo}/contents/status?ref=${GH.branch}&t=${Date.now()}`, {headers: {Authorization: 'Bearer ' + tok, Accept: 'application/vnd.github+json'}, cache: 'no-store'});
+      if (r.ok) {
+        const list = await r.json();
+        await Promise.all(list.filter(f => f.name.endsWith('.json')).map(async f => {
+          const k = f.name.replace(/\.json$/, ''), cur = overrides.get(k);
+          if (cur && cur._sha === f.sha) return;
+          const fr = await fetch(f.url, {headers: {Authorization: 'Bearer ' + tok, Accept: 'application/vnd.github.raw+json'}, cache: 'no-store'});
+          const o = parseOverride(fr.ok ? await fr.text() : null); if (o) { o._sha = f.sha; overrides.set(k, o); }
+        }));
+        return;
+      }
+    } catch (e) { /* 改讀網站上的檔案 */ }
+  }
+  await Promise.all(agents.map(async a => {
+    try { const r = await fetch(`./status/${slug(a.name)}.json?t=${Date.now()}`, {cache: 'no-store'}); if (!r.ok) return; const o = parseOverride(await r.text()); if (o) overrides.set(slug(a.name), o); } catch (e) {}
+  }));
+}
 function normalize(data) {
   const agents = (data.agents || []).map((a, i) => ({...a, status: ['busy', 'idle', 'offline'].includes(a.status) ? a.status : 'idle', group: a.group || 'OTHER', _i: i}));
+  let newest = Date.parse(data.updatedAt) || 0;
+  for (const a of agents) {
+    const o = overrides.get(slug(a.name)); if (!o) continue;
+    const t = Date.parse(o.at) || 0;
+    if (t && t + 1000 < (Date.parse(a.lastActiveAt) || 0)) continue;   // 總表比較新就用總表
+    a.status = o.status; a.activity = o.status === 'busy' ? (o.activity || '工作中') : '';
+    if (o.until) a.busyUntil = o.until; else delete a.busyUntil;
+    if (t) { a.lastActiveAt = o.at; newest = Math.max(newest, t); }
+    a._self = true;
+  }
+  if (newest) data._newest = new Date(newest).toISOString();
   // 心跳規則：寫著閒置、但 lastActiveAt 在 5 分鐘內 → 視為正在工作（只要更新時間戳就會亮起來）
   for (const a of agents) {
     // busyUntil：工作預計到幾點；過了還沒人更新就自動回到閒置
     if (a.status === 'busy' && a.busyUntil && Date.now() > Date.parse(a.busyUntil)) { a.status = 'idle'; a.activity = ''; }
     const age = (Date.now() - Date.parse(a.lastActiveAt)) / 60000;
-    if (a.status === 'idle' && age >= 0 && age < 5) { a.status = 'busy'; a.activity = a.activity || '對話中'; a._auto = true; }
+    if (!a._self && a.status === 'idle' && age >= 0 && age < 5) { a.status = 'busy'; a.activity = a.activity || '對話中'; a._auto = true; }
   }
   if (state.demo) {
     const pick = [...agents].sort((a, b) => rndI(a._i + 41) - rndI(b._i + 41));
@@ -975,17 +1030,17 @@ async function ghGet() {
   const j = await r.json(); return {sha: j.sha, data: JSON.parse(b64dec(j.content))};
 }
 async function ghUpdate(name, change) {
-  for (let k = 0; k < 4; k++) {
-    const {sha, data} = await ghGet();
-    const bot = data.agents.find(x => x.name === name); if (!bot) throw new Error('找不到 ' + name);
-    const now = new Date(), tz = d => { const t = new Date(d.getTime() + 8 * 3600e3); return t.toISOString().slice(0, 19) + '+08:00'; };
-    bot.status = change.status; bot.activity = change.status === 'busy' ? (change.activity || '工作中') : '';
-    if (change.status === 'busy' && change.minutes) bot.busyUntil = tz(new Date(now.getTime() + change.minutes * 60000)); else delete bot.busyUntil;
-    bot.lastActiveAt = tz(now); data.updatedAt = tz(now);
-    const ag = data.agents; data.summary = {total: ag.length, busy: ag.filter(x => x.status === 'busy').length, idle: ag.filter(x => x.status === 'idle').length, offline: ag.filter(x => x.status === 'offline').length};
-    const r = await fetch(`https://api.github.com/repos/${GH.repo}/contents/${GH.path}`, {method: 'PUT', headers: {Authorization: 'Bearer ' + ghToken(), Accept: 'application/vnd.github+json', 'Content-Type': 'application/json'},
-      body: JSON.stringify({message: `status: ${name} → ${bot.status} ${bot.activity}`.trim(), content: b64enc(JSON.stringify(data, null, 2) + '\n'), sha, branch: GH.branch})});
-    if (r.ok) return data;
+  const path = `status/${slug(name)}.json`, url = `https://api.github.com/repos/${GH.repo}/contents/${path}`;
+  const H = {Authorization: 'Bearer ' + ghToken(), Accept: 'application/vnd.github+json'};
+  const tz = d => new Date(d.getTime() + 8 * 3600e3).toISOString().slice(0, 19) + '+08:00', now = new Date();
+  const body = {name, status: change.status, activity: change.status === 'busy' ? (change.activity || '工作中') : '',
+    until: change.status === 'busy' && change.minutes ? tz(new Date(now.getTime() + change.minutes * 60000)) : '', at: tz(now)};
+  for (let k = 0; k < 3; k++) {
+    const g = await fetch(`${url}?ref=${GH.branch}&t=${Date.now()}`, {headers: H, cache: 'no-store'});
+    const sha = g.ok ? (await g.json()).sha : undefined;
+    const r = await fetch(url, {method: 'PUT', headers: {...H, 'Content-Type': 'application/json'},
+      body: JSON.stringify({message: `status: ${name} → ${body.status} ${body.activity}`.trim(), content: b64enc(JSON.stringify(body, null, 2) + '\n'), sha, branch: GH.branch})});
+    if (r.ok) { const o = parseOverride(JSON.stringify(body)); o._sha = 'local'; overrides.set(slug(name), o); return state.data; }
     if (r.status !== 409 && r.status !== 422) throw new Error('HTTP ' + r.status);
   }
   throw new Error('一直有衝突，請再試一次');
@@ -1004,9 +1059,10 @@ syncTokenBtn();
 
 async function load() {
   let data;
-  if (ghToken()) { try { data = (await ghGet()).data; state.fromFallback = false; state.data = data; apply(); return; } catch (e) { /* 失敗就改讀網站上的檔案 */ } }
+  if (ghToken()) { try { data = (await ghGet()).data; state.fromFallback = false; await loadOverrides(data.agents || []); state.data = data; apply(); return; } catch (e) { /* 失敗就改讀網站上的檔案 */ } }
   try { const r = await fetch('./status.json?t=' + Date.now(), {cache: 'no-store'}); if (!r.ok) throw 0; data = await r.json(); state.fromFallback = false; }
   catch (e) { data = JSON.parse(document.getElementById('fallback').textContent); state.fromFallback = true; }
+  await loadOverrides(data.agents || []);
   state.data = data; apply();
 }
 function apply() {

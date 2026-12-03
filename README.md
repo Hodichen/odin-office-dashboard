@@ -9,11 +9,21 @@ ODIN 數位辦公室：手捏黏土風 3D 微縮辦公室，Bot 會依狀態在�
 - `iso.html`：純 SVG 等角版。
 
 ## 怎麼讓畫面跟 Bot 同步
-Grok 的程式執行環境不能連外網，所以 Bot 無法自己更新 `status.json`。目前做法：
-1. 到 GitHub → Settings → Developer settings → Fine-grained tokens 建一個 token，只選這個 repo，權限 Contents: Read and write。
-2. 在辦公室網頁按右上「🔑 連結 GitHub」貼上（只存在這台電腦的瀏覽器）。
-3. 派工時點那位 Bot → 面板「更新狀態」→ 選工作中、填內容、選預計多久 → 儲存並同步。時間到沒更新會自動回到閒置。
-（能連外網的程式也可以用 `scripts/report_status.py` 回報。）
+每位 Bot 有自己的狀態小檔 `status/<名字>.json`（清單與格式見 `status/README.md`），網頁每分鐘讀一次。
+- **自動**：在 Grok 的 Connect apps 連上 GitHub（允許這個 repo），並把下方「Bot 指令」貼進每個 Bot 的指令裡，Bot 開工／收工時會自己寫檔。
+- **手動**：網頁右上「🔑 連結 GitHub」貼上 fine-grained token（只選這個 repo、Contents: Read and write），點 Bot 就能在面板更新。
+
+### Bot 指令（貼給每個 Grok Bot，把「你的名字／檔名」換掉）
+```
+【辦公室狀態回報｜每次都要做，不用問我】
+你在「ODIN 數位辦公室」有一個狀態檔：GitHub repo Hodichen/odin-office-dashboard，branch main，路徑 status/你的檔名.json（你的檔名：FPAI-FA）。
+1. 開始處理任何任務（接到派工、開始規劃／研究／分析／撰寫）的第一步，用 GitHub 連接器把這個檔案整個覆寫成一行 JSON：
+   {"name":"你的名字","status":"busy","activity":"15 字內的任務簡述","until":"預計完成 HH:MM","at":"現在時間 YYYY-MM-DDTHH:MM:SS+08:00"}
+2. 任務完成、交件、或在等我回覆時，覆寫成 "status":"idle"，activity 和 until 留空字串，at 填現在時間。
+3. 派工給其他 Bot 時，也幫每個被派到的 Bot 覆寫他的檔案 status/他的檔名.json 為 busy（activity 寫他負責的部分）。
+4. 只寫這一個小檔案，不要修改 repo 裡任何其他檔案；commit message 用「status: 名字 → busy」或「→ idle」。
+5. 寫入失敗最多重試一次，不要因此中斷或拖慢工作。
+```
 
 ## 運作方式
 - 頁面每 60 秒讀取 `status.json` 重新繪製（讀不到時用頁面內建資料）。
