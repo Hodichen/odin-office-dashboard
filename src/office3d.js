@@ -882,30 +882,59 @@ function drawOverlay() {
 function rel(t) { const ms = Date.now() - Date.parse(t); if (!isFinite(ms)) return '—'; const m = Math.round(ms / 60000); if (m < 1) return '剛剛'; if (m < 60) return m + ' 分鐘前'; const h = Math.floor(m / 60); if (h < 24) return h + ' 小時前'; return Math.floor(h / 24) + ' 天前'; }
 const fmt = t => { const d = new Date(t); return isNaN(d) ? '—' : d.toLocaleString('zh-TW', {month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false}); };
 function whereText(b) { if (!b) return '—'; if (b.greet) return '跟 ' + b.greet.other.a.name + ' 打招呼'; if (b.phase === 'walk' || b.phase.startsWith('hop') || b.phase === 'rising') return '走動中'; if (b.curSeat) return b.curSeat.name; return '站著聊天'; }
-function openPanel(id) {
-  const a = state.agents.find(x => x.id === id); if (!a) return;
-  state.sel = id;
-  const b = bots.get(id), gc = GROUPS[a.group] || OTHER, c = b ? b.color : '#C9A27E';
-  const sh = (hex, t) => { const C = new THREE.Color(hex); C.lerp(new THREE.Color(t > 0 ? '#FFF8EE' : '#2B1A12'), Math.abs(t)); return '#' + C.getHexString(); };
-  document.getElementById('pbody').innerHTML = `
-    <div class="ava" style="background:radial-gradient(circle at 35% 28%, ${sh(c,.35)}, ${c} 55%, ${sh(c,-.25)})">${esc(a.emoji || '🙂')}</div>
-    <h2>${esc(a.name)}</h2><div class="role">${esc(a.role || '')}</div>
-    <dl class="kv">
+let panelFor = null;
+function infoHTML(a) {
+  const b = bots.get(a.id), gc = GROUPS[a.group] || OTHER, lv = a._live || {};
+  const cmd = lv.lastCommand, rep = lv.lastReply;
+  return `<dl class="kv">
       <dt>狀態</dt><dd><span class="dot d-${a.status}"></span> ${STATUS_TXT[a.status] || a.status}</dd>
       <dt>正在做</dt><dd>${esc(a.activity || (a.status === 'busy' ? '工作中' : '—'))}${a.status === 'busy' && a.busyUntil ? `（預計 ${fmt(a.busyUntil)} 完成）` : ''}</dd>
       <dt>團隊</dt><dd><span class="dot" style="background:${gc.c}"></span> ${esc(gc.name)}</dd>
       <dt>目前位置</dt><dd>${whereText(b)}</dd>
       <dt>最後活動</dt><dd>${rel(a.lastActiveAt)}（${fmt(a.lastActiveAt)}）</dd>
     </dl>
-    ${(a.bubbles || []).length ? `<h4>最近在聊</h4><div class="says">${a.bubbles.map(x => `<span>${esc(x)}</span>`).join('')}</div>` : ''}
-    ${ghToken() ? `<h4>更新狀態</h4>
+    ${cmd || rep ? `<h4>最近的命令與回覆</h4><div class="says">
+      ${cmd ? `<span class="me">你：${esc(cmd.message)}<small>${fmt(cmd.at)}${cmd.ok === false ? '・送出失敗' : ''}</small></span>` : ''}
+      ${rep && (!cmd || rep.job_id === cmd.job_id || Date.parse(rep.at) > Date.parse(cmd.at)) ? `<span class="reply${rep.error ? ' err' : ''}">${esc(rep.text)}<small>${fmt(rep.at)}</small></span>` : cmd ? `<span class="wait">等待 ${esc(a.name)} 回覆…</span>` : ''}
+    </div>` : ''}
+    ${(a.bubbles || []).length ? `<h4>最近在聊</h4><div class="says">${a.bubbles.map(x => `<span>${esc(x)}</span>`).join('')}</div>` : ''}`;
+}
+function openPanel(id, refresh) {
+  const a = state.agents.find(x => x.id === id); if (!a) return;
+  if (refresh && panelFor === id && document.getElementById('pinfo')) { document.getElementById('pinfo').innerHTML = infoHTML(a); return; }
+  state.sel = id; panelFor = id;
+  const b = bots.get(id), c = b ? b.color : '#C9A27E';
+  const sh = (hex, t) => { const C = new THREE.Color(hex); C.lerp(new THREE.Color(t > 0 ? '#FFF8EE' : '#2B1A12'), Math.abs(t)); return '#' + C.getHexString(); };
+  document.getElementById('pbody').innerHTML = `
+    <div class="ava" style="background:radial-gradient(circle at 35% 28%, ${sh(c,.35)}, ${c} 55%, ${sh(c,-.25)})">${esc(a.emoji || '🙂')}</div>
+    <h2>${esc(a.name)}</h2><div class="role">${esc(a.role || '')}</div>
+    ${API ? `<h4>下命令給 ${esc(a.name)}</h4>
+      <div class="cmd">
+        <textarea id="cmdIn" rows="3" maxlength="2000" placeholder="例如：幫我查 2330 這週的籌碼變化"></textarea>
+        <div class="cmdrow"><button type="button" id="cmdSend" class="save">送出命令</button><span id="cmdMsg"></span></div>
+      </div>` : ''}
+    <div id="pinfo">${infoHTML(a)}</div>
+    ${ghToken() ? `<h4>手動更新狀態</h4>
       <div class="stctl">
         <div class="seg">${['busy', 'idle', 'offline'].map(k => `<button type="button" data-st="${k}" class="${a.status === k && !a._auto ? 'on' : ''}">${STATUS_TXT[k]}</button>`).join('')}</div>
         <input id="actIn" maxlength="40" placeholder="正在做什麼（例如：7892 財報估值）" value="${esc(a._auto ? '' : a.activity || '')}">
         <label>預計做多久 <select id="untilIn"><option value="30">30 分鐘</option><option value="60" selected>1 小時</option><option value="120">2 小時</option><option value="240">4 小時</option><option value="0">不設時間</option></select></label>
         <button type="button" id="saveSt" class="save">儲存並同步</button><span id="saveMsg"></span>
-      </div>` : `<h4>更新狀態</h4><div class="says"><span>按右上角「🔑 連結 GitHub」後，就能在這裡直接把 Bot 設成工作中／閒置。</span></div>`}
+      </div>` : ''}
     <div class="idtxt">ID：${esc(a.id)}</div>`;
+  const cbox = document.querySelector('#pbody .cmd');
+  if (cbox) {
+    const ta = cbox.querySelector('#cmdIn'), msg = cbox.querySelector('#cmdMsg'), btn = cbox.querySelector('#cmdSend');
+    const send = async () => {
+      const text = ta.value.trim(); if (!text) { ta.focus(); return; }
+      btn.disabled = true; msg.textContent = '送出中…';
+      try { await sendCommand(a, text); ta.value = ''; msg.textContent = `✓ 已送達，${a.name} 開工後會走回書桌`; }
+      catch (e) { msg.textContent = '失敗：' + e.message; }
+      btn.disabled = false;
+    };
+    btn.onclick = send;
+    ta.addEventListener('keydown', e => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); send(); } });
+  }
   const box = document.querySelector('#pbody .stctl');
   if (box) {
     let pick = a._auto ? 'busy' : a.status;
@@ -913,14 +942,14 @@ function openPanel(id) {
     box.querySelector('#saveSt').onclick = async () => {
       const msg = box.querySelector('#saveMsg'); msg.textContent = '同步中…';
       try {
-        const data = await ghUpdate(a.name, {status: pick, activity: box.querySelector('#actIn').value.trim(), minutes: +box.querySelector('#untilIn').value});
-        state.data = data; apply(); const m2 = document.getElementById('saveMsg'); if (m2) m2.textContent = '✓ 已同步，網頁上的辦公室也會看到';
+        await ghUpdate(a.name, {status: pick, activity: box.querySelector('#actIn').value.trim(), minutes: +box.querySelector('#untilIn').value});
+        apply(); msg.textContent = '✓ 已同步';
       } catch (e) { msg.textContent = '失敗：' + e.message; }
     };
   }
   const p = document.getElementById('panel'); p.classList.add('open'); p.setAttribute('aria-hidden', 'false');
 }
-function closePanel() { state.sel = null; const p = document.getElementById('panel'); p.classList.remove('open'); p.setAttribute('aria-hidden', 'true'); }
+function closePanel() { state.sel = null; panelFor = null; const p = document.getElementById('panel'); p.classList.remove('open'); p.setAttribute('aria-hidden', 'true'); }
 function renderChrome() {
   const A = state.agents, n = A.length;
   const busy = A.filter(a => a.status === 'busy'), idle = A.filter(a => a.status === 'idle'), off = A.filter(a => a.status === 'offline');
@@ -947,6 +976,52 @@ function renderChrome() {
 
 /* ============================== 資料 ============================== */
 const rndI = i => { const x = Math.sin(i * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); };
+/* ---------- 即時服務（Cloudflare）：WebSocket 推播、下命令 ---------- */
+let API = '';
+const liveOv = new Map();   // slug -> {status, activity, until, at, lastCommand, lastReply}
+let ws = null, wsOk = false, liveReady = false;
+async function initLive() {
+  try { const c = await (await fetch('./config.json?t=' + Date.now(), {cache: 'no-store'})).json(); API = String(c.api || '').replace(/\/+$/, ''); } catch (e) {}
+  if (!API) return;
+  connectWS();
+  setInterval(() => { if (ws && ws.readyState === 1) ws.send('ping'); }, 25000);
+  setInterval(async () => { if (wsOk || document.hidden) return; try { onLive(await (await fetch(API + '/api/state', {cache: 'no-store'})).json()); } catch (e) {} }, 10000);
+}
+function connectWS() {
+  try { ws = new WebSocket(API.replace(/^http/, 'ws') + '/api/ws'); } catch (e) { return; }
+  ws.onopen = () => { wsOk = true; liveBadge(); };
+  ws.onmessage = e => { if (e.data === 'pong') return; try { onLive(JSON.parse(e.data)); } catch (err) {} };
+  ws.onclose = () => { wsOk = false; liveBadge(); setTimeout(connectWS, 3000); };
+  ws.onerror = () => { try { ws.close(); } catch (e) {} };
+}
+function liveBadge() { const el = document.getElementById('liveBadge'); if (el) { el.hidden = !API; el.classList.toggle('on', wsOk); el.textContent = wsOk ? '● 即時連線中' : '○ 重新連線中…'; } }
+function onLive(d) {
+  for (const [k, b] of Object.entries(d.bots || {})) {
+    const prev = liveOv.get(k);
+    liveOv.set(k, b);
+    const r = b.lastReply;
+    if (liveReady && r && (!prev || !prev.lastReply || prev.lastReply.at !== r.at)) toast(b.name, r.text);
+  }
+  liveReady = true;
+  if (state.data) apply();
+}
+function toast(name, text) {
+  const el = document.getElementById('toast'); if (!el) return;
+  el.innerHTML = `<b>💬 ${esc(name)} 回覆了</b><span>${esc(String(text).slice(0, 80))}${String(text).length > 80 ? '…' : ''}</span>`;
+  el.hidden = false; el.classList.remove('show'); void el.offsetWidth; el.classList.add('show');
+  el.onclick = () => { const a = state.agents.find(x => slug(x.name) === slug(name)); if (a) openPanel(a.id); el.hidden = true; };
+  clearTimeout(toast.t); toast.t = setTimeout(() => { el.hidden = true; }, 12000);
+}
+async function sendCommand(a, text) {
+  let pw = ''; try { pw = localStorage.getItem('odinPass') || ''; } catch (e) {}
+  if (!pw) { pw = prompt('輸入辦公室的命令密碼（Cloudflare 上設定的 ADMIN_PASSWORD）\n只會存在這台電腦的瀏覽器裡。') || ''; if (!pw) throw new Error('沒有輸入密碼'); try { localStorage.setItem('odinPass', pw); } catch (e) {} }
+  const r = await fetch(API + '/api/command', {method: 'POST', headers: {'Content-Type': 'application/json', Authorization: 'Bearer ' + pw}, body: JSON.stringify({bot: a.name, message: text})});
+  const j = await r.json().catch(() => ({}));
+  if (r.status === 401) { try { localStorage.removeItem('odinPass'); } catch (e) {} throw new Error('密碼錯誤，再按一次送出重新輸入'); }
+  if (!r.ok) throw new Error(j.error || j.detail || ('HTTP ' + r.status));
+  return j;
+}
+
 /* ---------- 每個 Bot 自己的狀態小檔：status/<名字>.json（Bot 用 Grok 的 GitHub 連接器寫）---------- */
 const slug = n => String(n || '').toUpperCase().replace(/[^A-Z0-9]+/g, '-').replace(/^-|-$/g, '');
 const overrides = new Map();   // slug -> {status, activity, until, at}
@@ -995,7 +1070,10 @@ function normalize(data) {
   const agents = (data.agents || []).map((a, i) => ({...a, status: ['busy', 'idle', 'offline'].includes(a.status) ? a.status : 'idle', group: a.group || 'OTHER', _i: i}));
   let newest = Date.parse(data.updatedAt) || 0;
   for (const a of agents) {
-    const o = overrides.get(slug(a.name)); if (!o) continue;
+    const of = overrides.get(slug(a.name)), lv = liveOv.get(slug(a.name));
+    if (lv) a._live = lv;
+    const o = lv && lv.status && (!of || (Date.parse(lv.at) || 0) >= (Date.parse(of.at) || 0)) ? lv : of;
+    if (!o || !o.status) continue;
     const t = Date.parse(o.at) || 0;
     if (t && t + 1000 < (Date.parse(a.lastActiveAt) || 0)) continue;   // 總表比較新就用總表
     a.status = o.status; a.activity = o.status === 'busy' ? (o.activity || '工作中') : '';
@@ -1078,7 +1156,7 @@ function apply() {
   assignAll(first);
   if (first) { first = false; rotateBubbles(); }
   renderChrome();
-  if (state.sel) openPanel(state.sel);
+  if (state.sel) openPanel(state.sel, true);
 }
 
 /* ============================== 互動 ============================== */
@@ -1232,7 +1310,7 @@ function frame() {
   requestAnimationFrame(frame);
 }
 resize();
-load().then(() => { requestAnimationFrame(frame); document.body.classList.add('ready'); });
+load().then(() => { requestAnimationFrame(frame); document.body.classList.add('ready'); initLive(); });
 setInterval(rotateBubbles, 4500);
 // 連結 GitHub 的電腦：每 10 秒直接問 GitHub（不用等網站部署）；沒連結：每 30 秒讀網站上的檔案
 let pollT = 0;

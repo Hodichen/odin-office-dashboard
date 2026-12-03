@@ -69,6 +69,24 @@ body.ready #loading{opacity:0;pointer-events:none}
 @media (max-width:700px){#viewctl{right:8px;bottom:8px}#viewctl .views{display:none}}
 
 .verdict.stale{color:#B4532A}
+.cmd{display:flex;flex-direction:column;gap:8px}
+.cmd textarea{font:inherit;font-size:14px;padding:9px 11px;border-radius:12px;border:1px solid rgba(110,70,45,.25);background:#fff;resize:vertical;min-height:70px}
+.cmdrow{display:flex;align-items:center;gap:10px}
+.cmd .save{font:inherit;font-weight:800;font-size:14px;border:0;border-radius:12px;padding:9px 16px;cursor:pointer;color:#fff;background:linear-gradient(#F3A57A,#E0703F);box-shadow:inset 0 -3px 0 rgba(120,50,20,.2)}
+.cmd .save:disabled{opacity:.6;cursor:wait}
+#cmdMsg{font-size:13px;color:var(--muted)}
+.says .me{align-self:flex-end;background:#FCE3D2;border-radius:14px 14px 4px 14px}
+.says .reply{white-space:pre-wrap;line-height:1.5}
+.says .err{background:#FBE1DC}
+.says .wait{color:var(--muted);font-style:italic}
+.says small{display:block;font-size:11px;color:var(--muted);margin-top:3px}
+#toast{position:absolute;top:14px;left:50%;transform:translateX(-50%);z-index:4;max-width:min(520px,90%);cursor:pointer;background:#FFFBF5;border-radius:16px;padding:10px 16px;
+  box-shadow:0 10px 30px rgba(70,40,20,.28),0 0 0 2px #E0703F;display:flex;flex-direction:column;gap:2px;font-size:14px}
+#toast.show{animation:bpop .45s cubic-bezier(.3,1.6,.5,1)}
+#toast span{color:var(--muted)}
+#liveBadge{position:absolute;left:14px;bottom:14px;z-index:3;font-size:12px;font-weight:800;padding:5px 10px;border-radius:999px;background:rgba(255,248,238,.92);color:#8B776A;box-shadow:0 3px 8px rgba(70,40,20,.18)}
+#liveBadge.on{color:#4E8A3F}
+
 .stctl{display:flex;flex-direction:column;gap:9px}
 .stctl .seg{display:flex;gap:6px}
 .stctl .seg button,.stctl .save{font:inherit;font-weight:800;font-size:14px;border:0;border-radius:12px;padding:8px 12px;cursor:pointer;color:#43372F;background:linear-gradient(#FFF8EE,#EBD9C2);box-shadow:inset 0 -3px 0 rgba(120,80,50,.15)}
@@ -154,6 +172,7 @@ body.ready #loading{opacity:0;pointer-events:none}
 
   <div class="stage" id="stage">
     <div id="wrap3d"><canvas id="c3d"></canvas><div id="overlay"></div><div id="loading">黏土小人捏製中…</div>
+      <div id="toast" hidden></div><div id="liveBadge" hidden></div>
       <div id="viewctl" aria-label="視角控制">
         <div class="vrow"><button id="zIn" title="放大（+）">＋</button><button id="zOut" title="縮小（−）">－</button></div>
         <div class="vrow"><button id="rL" title="向左轉（←）">⟲</button><button id="tU" title="往上看（↑）">▲</button><button id="tD" title="往下看（↓）">▼</button><button id="rR" title="向右轉（→）">⟳</button></div>
@@ -193,6 +212,6 @@ body.ready #loading{opacity:0;pointer-events:none}
 ]}
 </script>
 
-<script type="module" src="assets/office3d.js?v=1796316356"></script>
+<script type="module" src="assets/office3d.js?v=1796316792"></script>
 </body>
 </html>

@@ -1,0 +1,11 @@
+{
+  // ODIN 數位辦公室服務（Cloudflare Workers）
+  "name": "odin-office",
+  "main": "src/index.js",
+  "compatibility_date": "2025-09-01",
+  "durable_objects": {
+    "bindings": [{ "name": "OFFICE", "class_name": "Office" }]
+  },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Office"] }],
+  "observability": { "enabled": true }
+}

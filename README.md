@@ -8,7 +8,10 @@ ODIN 數位辦公室：手捏黏土風 3D 微縮辦公室，Bot 會依狀態在�
 - `photo.html`：以參考圖為底的靜態疊圖版。
 - `iso.html`：純 SVG 等角版。
 
-## 怎麼讓畫面跟 Bot 同步
+## 即時服務與從網頁下命令（推薦）
+`worker/` 是部署在 Cloudflare Workers 的小服務：狀態約 1 秒內推播到辦公室、在網頁上點 Bot 就能下命令（轉送到 Grok Bot 的 webhook 例行任務），Bot 的回覆會跳出通知。設定步驟見 **[worker/SETUP.md](worker/SETUP.md)**。部署後把服務網址填進 `config.json` 的 `api`。
+
+## 怎麼讓畫面跟 Bot 同步（不用服務的做法）
 每位 Bot 有自己的狀態小檔 `status/<名字>.json`（清單與格式見 `status/README.md`），網頁每分鐘讀一次。
 - **自動**：在 Grok 的 Connect apps 連上 GitHub（允許這個 repo），並把下方「Bot 指令」貼進每個 Bot 的指令裡，Bot 開工／收工時會自己寫檔。
 - **手動**：網頁右上「🔑 連結 GitHub」貼上 fine-grained token（只選這個 repo、Contents: Read and write），點 Bot 就能在面板更新。
