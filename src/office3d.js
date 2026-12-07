@@ -891,7 +891,7 @@ function infoHTML(a) {
       <dt>正在做</dt><dd>${esc(a.activity || (a.status === 'busy' ? '工作中' : '—'))}${a.status === 'busy' && a.busyUntil ? `（預計 ${fmt(a.busyUntil)} 完成）` : ''}</dd>
       <dt>團隊</dt><dd><span class="dot" style="background:${gc.c}"></span> ${esc(gc.name)}</dd>
       <dt>目前位置</dt><dd>${whereText(b)}</dd>
-      <dt>最後活動</dt><dd>${rel(a.lastActiveAt)}（${fmt(a.lastActiveAt)}）</dd>
+      <dt>最後活動</dt><dd>${(Date.now() - Date.parse(a.lastActiveAt)) / 864e5 >= 7 ? '久未回報・' : ''}${rel(a.lastActiveAt)}（${fmt(a.lastActiveAt)}）</dd>
     </dl>
     ${cmd || rep ? `<h4>最近的命令與回覆</h4><div class="says">
       ${cmd ? `<span class="me">你：${esc(cmd.message)}<small>${fmt(cmd.at)}${cmd.ok === false ? '・送出失敗' : ''}</small></span>` : ''}
@@ -953,15 +953,23 @@ function closePanel() { state.sel = null; panelFor = null; const p = document.ge
 function renderChrome() {
   const A = state.agents, n = A.length;
   const busy = A.filter(a => a.status === 'busy'), idle = A.filter(a => a.status === 'idle'), off = A.filter(a => a.status === 'offline');
+  const stamp = state.data._newest || state.data.updatedAt;
+  const ageMin = (Date.now() - Date.parse(stamp)) / 60000;
+  const planned = A.some(a => a.busyUntil && Date.parse(a.busyUntil) > Date.now());
+  const stuck = busy.filter(a => {
+    const age = (Date.now() - Date.parse(a.lastActiveAt)) / 60000;
+    const untilOk = a.busyUntil && Date.parse(a.busyUntil) > Date.now();
+    return isFinite(age) && age >= 360 && !untilOk;
+  });
   let v;
-  if (!busy.length && !off.length) v = `${n} 位 Bot 全部閒置，大家在辦公室裡晃來晃去聊天。`;
-  else if (busy.length) v = `${busy.length} 位工作中：${busy.slice(0, 4).map(a => a.name).join('、')}${busy.length > 4 ? ' 等' : ''}｜${idle.length} 位閒置${off.length ? `｜${off.length} 位離線` : ''}`;
-  else v = `沒有人在工作｜${idle.length} 位閒置｜${off.length} 位離線`;
-  const ageMin = (Date.now() - Date.parse(state.data._newest || state.data.updatedAt)) / 60000, planned = A.some(a => a.busyUntil && Date.parse(a.busyUntil) > Date.now()), stale = !state.demo && !planned && !(ageMin < 15);
+  if (!busy.length) v = `全員閒置｜最後回報 ${fmt(stamp)}（${rel(stamp)}）${off.length ? `｜${off.length} 位離線` : ''}`;
+  else v = `${busy.length} 位工作中：${busy.slice(0, 4).map(a => a.name).join('、')}${busy.length > 4 ? ' 等' : ''}｜${idle.length} 位閒置${off.length ? `｜${off.length} 位離線` : ''}${stuck.length ? `｜${stuck.map(a => a.name).join('、')} 回報已逾 6 小時，可能卡住` : ''}`;
+  // 全員閒置且 24 小時內有回報是正常的（Bot 只在開工／收工時寫狀態）。超過 24 小時沒人回報，或讀不到狀態檔，才警告。
+  const stale = !state.demo && (state.fromFallback || (!planned && (!isFinite(ageMin) || ageMin >= 24 * 60)));
   const vEl = document.getElementById('verdict');
-  vEl.textContent = (state.demo ? '【示範】' : '') + (stale ? `⚠ 狀態資料停在 ${fmt(state.data.updatedAt)}（${rel(state.data.updatedAt)}），畫面不是即時狀態` : v);
+  vEl.textContent = (state.demo ? '【示範】' : '') + (stale ? `⚠ 狀態資料停在 ${fmt(stamp)}（${rel(stamp)}），畫面不是即時狀態` : v);
   vEl.classList.toggle('stale', stale);
-  document.getElementById('meta').textContent = `資料更新：${fmt(state.data._newest || state.data.updatedAt)}（${rel(state.data._newest || state.data.updatedAt)}）${stale ? '｜Bot 還沒回報：請在 Grok 連上 GitHub 並貼上 README 的「Bot 指令」' : ''}${state.fromFallback ? '｜讀不到 status.json，顯示內建資料' : ''}`;
+  document.getElementById('meta').textContent = `資料更新：${fmt(stamp)}（${rel(stamp)}）${stale ? '｜Bot 還沒回報：請在 Grok 連上 GitHub 並貼上 README 的「Bot 指令」' : ''}${state.fromFallback ? '｜讀不到 status.json，顯示內建資料' : ''}`;
   document.getElementById('pills').innerHTML =
     `<span class="pill"><span class="dot d-busy"></span>工作中 <b>${busy.length}</b></span>` +
     `<span class="pill"><span class="dot d-idle"></span>閒置 <b>${idle.length}</b></span>` +
